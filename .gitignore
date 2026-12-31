@@ -1,0 +1,15 @@
+# Binarios y objetos compilados
+*.exe
+*.o
+*.obj
+*.dll
+*.pdb
+*.out
+build/
+
+# Archivos de usuario / IDE
+.vscode/
+.vs/
+*.user
+
+# Configuración local sensible si aplica (mantener config.example.json si se desea)
