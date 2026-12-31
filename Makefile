@@ -1,18 +1,17 @@
 CXX = g++
-CXXFLAGS = -std=c++17 -O2 -Wall -Wextra -Wpedantic
-LDFLAGS_CONSOLE = -lhid -luser32
-LDFLAGS_GUI = -mwindows -lhid -luser32 -lole32 -lwbemuuid -loleaut32
+CXXFLAGS = -std=c++17 -O2 -Wall -Wextra -Wpedantic -Ithird_party
+LDFLAGS_GUI = -mwindows -lhid -luser32 -lshell32 -lole32 -loleaut32 -lwbemuuid -luuid
 
-TARGET = touchpad_diag.exe
-SRCS = main.cpp touchpad.cpp gesture_engine.cpp
+TARGET = brink_touchpad.exe
+SRCS = main.cpp touchpad.cpp gesture_engine.cpp config.cpp system_actions.cpp
 OBJS = $(SRCS:.cpp=.o)
 
 all: $(TARGET)
 
 $(TARGET): $(OBJS)
-	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS_CONSOLE)
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS_GUI)
 
-%.o: %.cpp touchpad.hpp gesture_engine.hpp
+%.o: %.cpp touchpad.hpp gesture_engine.hpp config.hpp system_actions.hpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 clean:
