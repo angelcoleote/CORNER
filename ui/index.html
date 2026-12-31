@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BRINK // TOUCHPAD PRECISION UTILITY</title>
+  <title>CORNER — Touchpad Precision Utility</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500;700&family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -375,7 +375,10 @@
       z-index: 4;
     }
     .zone.disabled {
-      opacity: 0.28;
+      opacity: 0.45;
+      border-style: dashed;
+      border-color: rgba(255, 255, 255, 0.14);
+      color: #71717a;
       text-decoration: line-through;
     }
     .zone.corner {
@@ -565,7 +568,7 @@
     <!-- Topbar -->
     <header class="topbar">
       <div class="brand">
-        <div class="brand-mark">BRINK//W11</div>
+        <div class="brand-mark">CORNER</div>
         <div class="brand-sub">Precision Touchpad Utility · v1.0</div>
         <div id="statusBadge" class="status-pill">
           <span class="status-dot"></span>
@@ -588,16 +591,16 @@
       <div class="hero-copy">
         <div>
           <div class="section-kicker">[00] // INTERFAZ DE CONTROL HID</div>
-          <h1 class="hero-title">PRECISIÓN EN CADA <em>borde</em> Y ESQUINA.</h1>
+          <h1 class="hero-title">DISEÑADO PARA EL <em>margen.</em></h1>
         </div>
         <p class="hero-desc">
-          Configura las 8 zonas táctiles de tu Windows Precision Touchpad en tiempo real.
-          Cada ajuste genera el esquema exacto de <code>config.json</code> con recarga en caliente.
+          Configura las 8 zonas táctiles de tu touchpad en Windows en tiempo real.
+          Convierte cada borde y esquina en un atajo directo del sistema —volumen, brillo, reproducción o comandos personalizados.
         </p>
       </div>
       <div class="hero-canvas-wrap">
         <canvas id="waveCanvas"></canvas>
-        <span class="telemetry-tag">RAW_INPUT :: 0x0D/0x05</span>
+        <span id="surfaceStateTag" class="telemetry-tag">SURFACE :: STANDBY</span>
         <span id="wsTag" class="telemetry-tag">TELEMETRY :: OFFLINE</span>
       </div>
     </section>
@@ -753,7 +756,7 @@
             <input type="checkbox" id="chk-minimizeTray" checked />
           </div>
           <p class="section-kicker" style="margin-top:12px; line-height:1.6;">
-            // Integración nativa pendiente de enlazar vía WebView2 con brink_touchpad.exe.
+            // Integración nativa pendiente de enlazar vía WebView2 con corner.exe.
           </p>
         </div>
       </section>
@@ -796,7 +799,7 @@
 
     <!-- Footer -->
     <footer class="footer">
-      <span id="saveNote">SYS :: READY — SIN ERRORES DE ESQUEMA</span>
+      <span id="saveNote">CORNER :: READY — SIN ERRORES DE ESQUEMA</span>
       <button id="resetBtn" class="danger" type="button">Restaurar defaults</button>
     </footer>
   </div>
@@ -1153,9 +1156,16 @@
       e.target.textContent = serviceActive ? "Pausar" : "Reanudar";
     });
 
-    document.getElementById("copyJsonBtn").addEventListener("click", async () => {
+    let copyTimer = null;
+    document.getElementById("copyJsonBtn").addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
       await navigator.clipboard.writeText(JSON.stringify(config, null, 2));
-      document.getElementById("saveNote").textContent = "SYS :: JSON COPIADO AL PORTAPAPELES";
+      btn.textContent = "COPIADO ✓";
+      document.getElementById("saveNote").textContent = "CORNER :: JSON COPIADO AL PORTAPAPELES";
+      if (copyTimer) clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => {
+        btn.textContent = "Copiar JSON";
+      }, 1500);
     });
     document.getElementById("downloadJsonBtn").addEventListener("click", () => {
       const blob = new Blob([JSON.stringify(config, null, 2)], { type: "application/json" });
@@ -1180,7 +1190,9 @@
       const ctx = canvas.getContext("2d");
       const mapEl = document.getElementById("touchpadMap");
       const wsTag = document.getElementById("wsTag");
+      const surfaceStateTag = document.getElementById("surfaceStateTag");
       const liveCoords = document.getElementById("liveCoords");
+      let trackingIdleTimer = null;
 
       let strokes = [];
       let currentStroke = null;
@@ -1216,6 +1228,19 @@
         liveCoords.textContent = down
           ? `X: ${nx.toFixed(4)} | Y: ${ny.toFixed(4)} · DOWN`
           : `X: ${nx.toFixed(4)} | Y: ${ny.toFixed(4)} · UP`;
+
+        if (down) {
+          surfaceStateTag.textContent = "SURFACE :: TRACKING";
+          surfaceStateTag.style.color = "#f4f4f5";
+          if (trackingIdleTimer) clearTimeout(trackingIdleTimer);
+          trackingIdleTimer = setTimeout(() => {
+            surfaceStateTag.textContent = "SURFACE :: STANDBY";
+            surfaceStateTag.style.color = "";
+          }, 300);
+        } else {
+          surfaceStateTag.textContent = "SURFACE :: STANDBY";
+          surfaceStateTag.style.color = "";
+        }
 
         if (!trailEnabled) {
           pointerDown = false;

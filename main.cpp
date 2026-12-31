@@ -22,7 +22,7 @@ constexpr UINT ID_TRAY_RELOAD_CONFIG = 1004;
 constexpr UINT ID_TRAY_EXIT = 1005;
 
 constexpr const char* kRunRegPath = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-constexpr const char* kRunValueName = "BrinkTouchpad";
+constexpr const char* kRunValueName = "CORNER";
 
 UINT g_wmTaskbarCreated = 0;
 
@@ -83,8 +83,8 @@ bool setAutoStartEnabled(bool enable) {
 
 void updateTrayTooltip() {
     const wchar_t* tip = g_paused
-        ? L"Brink Touchpad (Pausado)"
-        : L"Brink Touchpad (Activo)";
+        ? L"CORNER \u2014 Pausado"
+        : L"CORNER \u2014 Activo";
     wcsncpy_s(g_nid.szTip, tip, _TRUNCATE);
     g_nid.uFlags = NIF_TIP;
     Shell_NotifyIconW(NIM_MODIFY, &g_nid);
@@ -97,7 +97,7 @@ void addTrayIcon(HWND hwnd) {
     g_nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     g_nid.uCallbackMessage = WM_TRAYICON;
     g_nid.hIcon = LoadIconA(nullptr, IDI_APPLICATION);
-    wcsncpy_s(g_nid.szTip, L"Brink Touchpad (Activo)", _TRUNCATE);
+    wcsncpy_s(g_nid.szTip, L"CORNER \u2014 Activo", _TRUNCATE);
     Shell_NotifyIconW(NIM_ADD, &g_nid);
 }
 
@@ -226,7 +226,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 } // namespace
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
-    HANDLE mutex = CreateMutexA(nullptr, TRUE, "BrinkTouchpadEdgeControlMutex");
+    HANDLE mutex = CreateMutexA(nullptr, TRUE, "CornerEdgeControlMutex");
     if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
         CloseHandle(mutex);
         return 0;
@@ -246,7 +246,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 
     g_wmTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
 
-    const wchar_t* className = L"BrinkTouchpadHiddenWindow";
+    const wchar_t* className = L"CornerHiddenWindow";
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = WindowProc;
@@ -261,7 +261,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 
     // Ventana oculta top-level (necesaria para mensajes de System Tray y WM_INPUT)
     HWND hwnd = CreateWindowExW(
-        0, className, L"Brink Touchpad", 0,
+        0, className, L"CORNER", 0,
         0, 0, 0, 0,
         nullptr, nullptr, hInstance, nullptr
     );

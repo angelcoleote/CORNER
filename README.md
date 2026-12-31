@@ -1,6 +1,6 @@
-# Brink para Windows (Precision Touchpad Edge & Corner Control)
+# CORNER — Precision Touchpad Edge & Corner Control
 
-Aplicación ligera en segundo plano (System Tray) para **Windows 11**, escrita en **C++17 (Win32 API + Raw Input HID)**, que replica la funcionalidad de *Brink* (macOS): lee en tiempo real las coordenadas absolutas del **Windows Precision Touchpad** y mapea gestos en los 4 bordes y 4 esquinas a controles del sistema.
+Aplicación ligera en segundo plano (System Tray) para **Windows 11**, escrita en **C++17 (Win32 API + Raw Input HID)**, que lee en tiempo real las coordenadas absolutas del **Windows Precision Touchpad** y mapea gestos en los 4 bordes y 4 esquinas a controles del sistema.
 
 ## Controles por defecto (`config.json`)
 
@@ -16,7 +16,7 @@ Aplicación ligera en segundo plano (System Tray) para **Windows 11**, escrita e
 - **Inferior Derecha:** Reproducir / pausar multimedia.
 - **Inferior Izquierda:** Captura de pantalla (`Win + Shift + S`).
 
-*(Incluye regla anti-falsos positivos: ignora gestos iniciados en el centro o con más de 1 dedo, y recarga automáticamente los cambios de `config.json` en caliente).*
+*(Incluye regla anti-falsos positivos: ignora gestos iniciados en el centro o con más de 1 dedo, recarga automática de `config.json` en caliente, inicio automático opcional con Windows y telemetría en vivo para la interfaz `ui/index.html`).*
 
 ## Compilación (MSYS2 / MinGW-w64 UCRT64)
 
@@ -24,4 +24,4 @@ Aplicación ligera en segundo plano (System Tray) para **Windows 11**, escrita e
 mingw32-make
 ```
 
-Genera `brink_touchpad.exe` (sin ventana de consola, alojado en la bandeja del sistema).
+Genera `corner.exe` (sin ventana de consola, alojado en la bandeja del sistema).
