@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BRINK // TOUCHPAD PRECISION UTILITY</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500;700&family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #050506;
+      --surface: #0a0a0c;
+      --surface-2: #111114;
+      --line: rgba(255, 255, 255, 0.14);
+      --line-dashed: rgba(255, 255, 255, 0.22);
+      --line-strong: rgba(255, 255, 255, 0.75);
+      --fg: #f4f4f5;
+      --muted: #71717a;
+      --muted-2: #a1a1aa;
+      --inv-bg: #f4f4f5;
+      --inv-fg: #050506;
+      --font-pixel: "Silkscreen", "Consolas", monospace;
+      --font-sans: "Space Grotesk", "Segoe UI", sans-serif;
+      --font-serif: "Instrument Serif", Georgia, serif;
+      --font-mono: "JetBrains Mono", "Consolas", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+      background-size: 24px 24px;
+      color: var(--fg);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      border-left: 1px dashed var(--line-dashed);
+      border-right: 1px dashed var(--line-dashed);
+      background: rgba(5, 5, 6, 0.92);
+      min-height: 100vh;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 16px 24px;
+      border-bottom: 1px dashed var(--line-dashed);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand-mark {
+      font-family: var(--font-pixel);
+      font-size: 22px;
+      letter-spacing: 2px;
+      color: var(--fg);
+      line-height: 1;
+    }
+
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 5px 10px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+    }
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      background: var(--fg);
+      display: inline-block;
+    }
+    .status-pill.paused {
+      border-color: var(--line-dashed);
+      color: var(--muted-2);
+    }
+    .status-pill.paused .status-dot {
+      background: transparent;
+      border: 1px solid var(--muted-2);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Controls */
+    button, select {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--fg);
+      background: var(--surface);
+      border: 1px solid var(--line-dashed);
+      border-radius: 0;
+      padding: 9px 14px;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+    button:hover, select:hover {
+      border-color: var(--fg);
+    }
+    button.primary {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border-color: var(--inv-bg);
+      font-weight: 700;
+    }
+    button.primary:hover {
+      background: #d4d4d8;
+      border-color: #d4d4d8;
+    }
+    button.danger {
+      color: var(--muted-2);
+      border-style: dashed;
+    }
+    button.danger:hover {
+      color: var(--fg);
+      border-color: var(--fg);
+      border-style: solid;
+    }
+
+    /* Hero Strip */
+    .hero-strip {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      border-bottom: 1px dashed var(--line-dashed);
+      position: relative;
+      overflow: hidden;
+    }
+    @media (max-width: 860px) {
+      .hero-strip { grid-template-columns: 1fr; }
+    }
+
+    .hero-copy {
+      padding: 28px 24px;
+      border-right: 1px dashed var(--line-dashed);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    @media (max-width: 860px) {
+      .hero-copy { border-right: none; border-bottom: 1px dashed var(--line-dashed); }
+    }
+
+    .hero-title {
+      margin: 0;
+      font-family: var(--font-pixel);
+      font-size: clamp(22px, 3vw, 32px);
+      line-height: 1.15;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .hero-title em {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 400;
+      text-transform: none;
+      letter-spacing: 0;
+      font-size: 1.18em;
+      color: #d4d4d8;
+    }
+    .hero-desc {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted-2);
+      max-width: 52ch;
+    }
+
+    .hero-canvas-wrap {
+      position: relative;
+      min-height: 140px;
+      background: #070708;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 14px 18px;
+    }
+    #waveCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .telemetry-tag {
+      position: relative;
+      z-index: 2;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted-2);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    /* Main Workspace Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      border-bottom: 1px dashed var(--line-dashed);
+    }
+    @media (max-width: 920px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .pane {
+      padding: 22px 24px;
+    }
+    .pane-left {
+      border-right: 1px dashed var(--line-dashed);
+    }
+    @media (max-width: 920px) {
+      .pane-left { border-right: none; border-bottom: 1px dashed var(--line-dashed); }
+    }
+
+    .section-kicker {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .section-title {
+      font-family: var(--font-sans);
+      font-size: 16px;
+      font-weight: 600;
+      margin: 0 0 16px 0;
+      letter-spacing: -0.01em;
+    }
+
+    /* Precision Touchpad Surface */
+    .touchpad-frame {
+      position: relative;
+      padding: 18px 22px 24px 28px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .axis-x-label, .axis-y-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+    .axis-x-label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .axis-y-label {
+      position: absolute;
+      left: 6px;
+      top: 50%;
+      transform: translateY(-50%) rotate(-90deg);
+      white-space: nowrap;
+    }
+
+    .touchpad {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9.4;
+      background-color: #060607;
+      background-image:
+        linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px);
+      background-size: 20px 20px;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    #trailCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .touchpad-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      letter-spacing: 0.06em;
+    }
+    .touchpad-crosshair {
+      width: 18px;
+      height: 18px;
+      position: relative;
+      margin-bottom: 8px;
+      opacity: 0.4;
+    }
+    .touchpad-crosshair::before,
+    .touchpad-crosshair::after {
+      content: "";
+      position: absolute;
+      background: var(--fg);
+    }
+    .touchpad-crosshair::before { left: 50%; top: 0; bottom: 0; width: 1px; }
+    .touchpad-crosshair::after { top: 50%; left: 0; right: 0; height: 1px; }
+
+    .zone {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px dashed rgba(255, 255, 255, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      color: var(--muted-2);
+      cursor: pointer;
+      padding: 4px;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+    .zone:hover {
+      background: rgba(255, 255, 255, 0.10);
+      border-color: var(--fg);
+      color: var(--fg);
+      z-index: 3;
+    }
+    .zone.selected {
+      background-color: rgba(255, 255, 255, 0.16);
+      background-image: radial-gradient(rgba(255, 255, 255, 0.26) 1px, transparent 1px);
+      background-size: 6px 6px;
+      border: 1px solid var(--fg);
+      color: #ffffff;
+      font-weight: 700;
+      z-index: 4;
+    }
+    .zone.disabled {
+      opacity: 0.28;
+      text-decoration: line-through;
+    }
+    .zone.corner {
+      z-index: 2;
+      background: rgba(255, 255, 255, 0.06);
+      border-style: solid;
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+    .zone.corner.selected {
+      background-color: var(--inv-bg);
+      background-image: none;
+      color: var(--inv-fg);
+      border-color: var(--inv-bg);
+    }
+    .zone.flash {
+      background: rgba(255, 255, 255, 0.45) !important;
+      border-color: #ffffff !important;
+      color: #ffffff !important;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border: 1px dashed var(--line-dashed);
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      border: none;
+      border-right: 1px dashed var(--line-dashed);
+      padding: 9px 6px;
+      font-size: 10px;
+      background: transparent;
+      color: var(--muted-2);
+    }
+    .tab-btn:last-child { border-right: none; }
+    .tab-btn.active {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      font-weight: 700;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Form Controls */
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 15px;
+    }
+    .field label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted-2);
+      display: flex;
+      justify-content: space-between;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .field label strong {
+      color: var(--fg);
+      font-weight: 700;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px dashed var(--line);
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+
+    /* Custom Brutalist Range */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 2px;
+      background: var(--line-dashed);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      background: var(--fg);
+      border: 1px solid var(--bg);
+      cursor: pointer;
+    }
+
+    input[type="checkbox"], input[type="radio"] {
+      accent-color: var(--fg);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    .hotkey-box {
+      display: flex;
+      gap: 8px;
+    }
+    .hotkey-btn {
+      flex: 1;
+      text-align: left;
+      background: #060607;
+    }
+    .hotkey-btn.recording {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border-color: var(--inv-bg);
+    }
+
+    /* Telemetry Stats Bar */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px dashed var(--line-dashed);
+    }
+    @media (max-width: 720px) {
+      .stats-bar { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-cell {
+      padding: 18px 24px;
+      border-right: 1px dashed var(--line-dashed);
+    }
+    .stat-cell:last-child { border-right: none; }
+    .stat-val {
+      font-family: var(--font-pixel);
+      font-size: 24px;
+      line-height: 1.1;
+      margin-bottom: 4px;
+    }
+    .stat-lbl {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    /* JSON Console */
+    .json-section {
+      padding: 20px 24px;
+      border-bottom: 1px dashed var(--line-dashed);
+    }
+    .json-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    pre {
+      margin: 0;
+      background: #040405;
+      border: 1px solid var(--line);
+      padding: 14px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      max-height: 230px;
+      overflow: auto;
+      color: #d4d4d8;
+    }
+
+    /* Footer */
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 24px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">BRINK//W11</div>
+        <div class="brand-sub">Precision Touchpad Utility · v1.0</div>
+        <div id="statusBadge" class="status-pill">
+          <span class="status-dot"></span>
+          <span id="statusText">Activo</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <select id="profileSelect" title="Perfiles rápidos">
+          <option value="default">Perfil: Default</option>
+          <option value="media">Perfil: Multimedia</option>
+          <option value="design">Perfil: Diseño / CAD</option>
+        </select>
+        <button id="toggleServiceBtn" type="button">Pausar</button>
+      </div>
+    </header>
+
+    <!-- Hero / Telemetry Banner -->
+    <section class="hero-strip">
+      <div class="hero-copy">
+        <div>
+          <div class="section-kicker">[00] // INTERFAZ DE CONTROL HID</div>
+          <h1 class="hero-title">PRECISIÓN EN CADA <em>borde</em> Y ESQUINA.</h1>
+        </div>
+        <p class="hero-desc">
+          Configura las 8 zonas táctiles de tu Windows Precision Touchpad en tiempo real.
+          Cada ajuste genera el esquema exacto de <code>config.json</code> con recarga en caliente.
+        </p>
+      </div>
+      <div class="hero-canvas-wrap">
+        <canvas id="waveCanvas"></canvas>
+        <span class="telemetry-tag">RAW_INPUT :: 0x0D/0x05</span>
+        <span id="wsTag" class="telemetry-tag">TELEMETRY :: OFFLINE</span>
+      </div>
+    </section>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left: Touchpad Map -->
+      <section class="pane pane-left">
+        <div class="section-kicker">[01] // SUPERFICIE INTERACTIVA</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:16px;">
+          <h2 class="section-title" style="margin:0;">Mapa de Zonas (4 Bordes · 4 Esquinas)</h2>
+          <button id="toggleTrailBtn" type="button" style="padding:6px 10px;">Estela: ON</button>
+        </div>
+
+        <div class="touchpad-frame">
+          <div class="axis-x-label">
+            <span>X: 0.00</span>
+            <span id="liveCoords">PRECISION_SURFACE · IDLE</span>
+            <span>X: 1.00</span>
+          </div>
+          <div class="axis-y-label">Y: 0.00 — 1.00</div>
+
+          <div id="touchpadMap" class="touchpad">
+            <canvas id="trailCanvas"></canvas>
+            <div class="touchpad-center">
+              <div class="touchpad-crosshair"></div>
+              <span>ZONA CENTRAL</span>
+              <span style="font-size:10px; opacity:0.65;">CURSOR ESTÁNDAR (IGNORADO)</span>
+            </div>
+
+            <div class="zone" data-zone="edgeTop" id="z-edgeTop"></div>
+            <div class="zone" data-zone="edgeBottom" id="z-edgeBottom"></div>
+            <div class="zone" data-zone="edgeLeft" id="z-edgeLeft"></div>
+            <div class="zone" data-zone="edgeRight" id="z-edgeRight"></div>
+
+            <div class="zone corner" data-zone="cornerTopLeft" id="z-cornerTopLeft"></div>
+            <div class="zone corner" data-zone="cornerTopRight" id="z-cornerTopRight"></div>
+            <div class="zone corner" data-zone="cornerBottomLeft" id="z-cornerBottomLeft"></div>
+            <div class="zone corner" data-zone="cornerBottomRight" id="z-cornerBottomRight"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Inspector & Parameters -->
+      <section class="pane">
+        <div class="section-kicker">[02] // PARÁMETROS DEL SISTEMA</div>
+
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="inspector" type="button">Zona</button>
+          <button class="tab-btn" data-tab="sensitivity" type="button">Umbrales</button>
+          <button class="tab-btn" data-tab="audio" type="button">Audio</button>
+          <button class="tab-btn" data-tab="system" type="button">Sistema</button>
+        </div>
+
+        <!-- Tab: Zona -->
+        <div id="tab-inspector" class="tab-panel active">
+          <h2 id="zoneTitle" class="section-title">Borde Derecho</h2>
+          <div class="row">
+            <span>Habilitar zona</span>
+            <input type="checkbox" id="zoneEnabled" />
+          </div>
+
+          <div class="field">
+            <label for="zoneAction">Acción asignada</label>
+            <select id="zoneAction"></select>
+          </div>
+
+          <div id="cornerHotkeyWrap" class="field" style="display:none;">
+            <label>Combinación (Doble toque)</label>
+            <div class="hotkey-box">
+              <button id="recCornerKey" class="hotkey-btn" type="button">Presiona teclas...</button>
+              <button id="clearCornerKey" type="button">Limpiar</button>
+            </div>
+          </div>
+
+          <div id="edgeHotkeyWrap" style="display:none;">
+            <div class="field">
+              <label>Atajo positivo (Arriba / Derecha)</label>
+              <div class="hotkey-box">
+                <button id="recEdgePos" class="hotkey-btn" type="button">Presiona teclas...</button>
+                <button id="clearEdgePos" type="button">Limpiar</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Atajo negativo (Abajo / Izquierda)</label>
+              <div class="hotkey-box">
+                <button id="recEdgeNeg" class="hotkey-btn" type="button">Presiona teclas...</button>
+                <button id="clearEdgeNeg" type="button">Limpiar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab: Umbrales -->
+        <div id="tab-sensitivity" class="tab-panel">
+          <div class="field">
+            <label>Ancho de bordes (edgeThreshold) <strong id="val-edgeThreshold">12%</strong></label>
+            <input type="range" id="rng-edgeThreshold" min="0.05" max="0.25" step="0.01" />
+          </div>
+          <div class="field">
+            <label>Tamaño de esquinas (cornerThreshold) <strong id="val-cornerThreshold">16%</strong></label>
+            <input type="range" id="rng-cornerThreshold" min="0.08" max="0.30" step="0.01" />
+          </div>
+          <div class="field">
+            <label>Paso continuo (continuousSwipeStep) <strong id="val-continuousSwipeStep">0.020</strong></label>
+            <input type="range" id="rng-continuousSwipeStep" min="0.01" max="0.05" step="0.005" />
+          </div>
+          <div class="field">
+            <label>Ventana doble toque (doubleTapMaxMs) <strong id="val-doubleTapMaxMs">350 ms</strong></label>
+            <input type="range" id="rng-doubleTapMaxMs" min="200" max="600" step="10" />
+          </div>
+          <div class="field">
+            <label>Deriva máx. de toque (maxTapDrift) <strong id="val-maxTapDrift">0.040</strong></label>
+            <input type="range" id="rng-maxTapDrift" min="0.02" max="0.08" step="0.005" />
+          </div>
+          <div class="field">
+            <label>Cooldown borde inferior <strong id="val-bottomSwipeCooldownMs">400 ms</strong></label>
+            <input type="range" id="rng-bottomSwipeCooldownMs" min="200" max="1000" step="25" />
+          </div>
+        </div>
+
+        <!-- Tab: Audio -->
+        <div id="tab-audio" class="tab-panel">
+          <div class="field">
+            <label>Modo de volumen</label>
+            <div class="row" style="border-bottom:none; margin-bottom:4px; justify-content:flex-start; gap:18px;">
+              <label style="color:var(--fg); display:flex; align-items:center; gap:8px; text-transform:none;">
+                <input type="radio" name="volMode" value="osd" /> OSD Windows 11
+              </label>
+              <label style="color:var(--fg); display:flex; align-items:center; gap:8px; text-transform:none;">
+                <input type="radio" name="volMode" value="core_audio" /> Core Audio (Silencioso)
+              </label>
+            </div>
+          </div>
+          <div class="field">
+            <label>Paso de volumen (Core Audio) <strong id="val-volStep">2%</strong></label>
+            <input type="range" id="rng-volStep" min="1" max="10" step="1" />
+          </div>
+          <div class="field">
+            <label>Paso de brillo (WMI) <strong id="val-brightStep">5%</strong></label>
+            <input type="range" id="rng-brightStep" min="1" max="15" step="1" />
+          </div>
+        </div>
+
+        <!-- Tab: Sistema -->
+        <div id="tab-system" class="tab-panel">
+          <div class="row">
+            <span>Iniciar automáticamente con Windows</span>
+            <input type="checkbox" id="chk-autostart" />
+          </div>
+          <div class="row">
+            <span>Minimizar al System Tray al cerrar</span>
+            <input type="checkbox" id="chk-minimizeTray" checked />
+          </div>
+          <p class="section-kicker" style="margin-top:12px; line-height:1.6;">
+            // Integración nativa pendiente de enlazar vía WebView2 con brink_touchpad.exe.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Telemetry Metrics Row -->
+    <section class="stats-bar">
+      <div class="stat-cell">
+        <div id="stat-zones" class="stat-val">8/8</div>
+        <div class="stat-lbl">Zonas activas</div>
+      </div>
+      <div class="stat-cell">
+        <div id="stat-edge" class="stat-val">12%</div>
+        <div class="stat-lbl">Margen borde</div>
+      </div>
+      <div class="stat-cell">
+        <div id="stat-corner" class="stat-val">16%</div>
+        <div class="stat-lbl">Radio esquina</div>
+      </div>
+      <div class="stat-cell">
+        <div id="stat-tap" class="stat-val">350ms</div>
+        <div class="stat-lbl">Ventana doble tap</div>
+      </div>
+    </section>
+
+    <!-- JSON Output -->
+    <section class="json-section">
+      <div class="json-header">
+        <div>
+          <div class="section-kicker">[03] // SALIDA DE CONFIGURACIÓN</div>
+          <h2 class="section-title" style="margin:0;">config.json en tiempo real</h2>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="copyJsonBtn" type="button">Copiar JSON</button>
+          <button id="downloadJsonBtn" class="primary" type="button">Descargar config.json ↗</button>
+        </div>
+      </div>
+      <pre id="jsonPreview"></pre>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <span id="saveNote">SYS :: READY — SIN ERRORES DE ESQUEMA</span>
+      <button id="resetBtn" class="danger" type="button">Restaurar defaults</button>
+    </footer>
+  </div>
+
+  <script>
+    // Efecto sutil de terreno/partículas estilo telemetría en el banner superior
+    (function initWaveCanvas() {
+      const canvas = document.getElementById("waveCanvas");
+      const ctx = canvas.getContext("2d");
+      let t = 0;
+
+      function resize() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvas.width = Math.max(1, Math.floor(rect.width));
+        canvas.height = Math.max(1, Math.floor(rect.height));
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      function draw() {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const cols = 48;
+        const rows = 14;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const x = (c / (cols - 1)) * w;
+            const normX = c / cols;
+            const ridge =
+              Math.sin(normX * 5.5 + t * 0.7 + r * 0.25) * 14 +
+              Math.cos(normX * 11 - t * 0.4 + r * 0.4) * 7;
+            const y = h * 0.22 + (r / rows) * (h * 0.65) + ridge;
+            const alpha = Math.max(0.08, 0.55 - (r / rows) * 0.42);
+            ctx.fillStyle = `rgba(244, 244, 245, ${alpha.toFixed(2)})`;
+            ctx.fillRect(Math.round(x), Math.round(y), 1.5, 1.5);
+          }
+        }
+        t += 0.02;
+        requestAnimationFrame(draw);
+      }
+      draw();
+    })();
+
+    const ZONE_META = {
+      edgeTop: { label: "Borde Superior", type: "edge", short: "TOP" },
+      edgeBottom: { label: "Borde Inferior", type: "edge", short: "BTM" },
+      edgeLeft: { label: "Borde Izquierdo", type: "edge", short: "LFT" },
+      edgeRight: { label: "Borde Derecho", type: "edge", short: "RGT" },
+      cornerTopLeft: { label: "Esquina Sup. Izquierda", type: "corner", short: "TL" },
+      cornerTopRight: { label: "Esquina Sup. Derecha", type: "corner", short: "TR" },
+      cornerBottomLeft: { label: "Esquina Inf. Izquierda", type: "corner", short: "BL" },
+      cornerBottomRight: { label: "Esquina Inf. Derecha", type: "corner", short: "BR" }
+    };
+
+    const EDGE_ACTIONS = [
+      { value: "volume", label: "Volumen del sistema" },
+      { value: "brightness", label: "Brillo de pantalla" },
+      { value: "horizontal_scroll", label: "Scroll horizontal" },
+      { value: "zoom", label: "Zoom (Ctrl + rueda)" },
+      { value: "media_track", label: "Siguiente / Anterior canción" },
+      { value: "hotkey", label: "Atajo personalizado" },
+      { value: "none", label: "Sin acción" }
+    ];
+
+    const CORNER_ACTIONS = [
+      { value: "volume_mute", label: "Silenciar / Activar Audio" },
+      { value: "mic_mute", label: "Silenciar / Activar Micrófono" },
+      { value: "media_play_pause", label: "Reproducir / Pausar Multimedia" },
+      { value: "hotkey", label: "Atajo personalizado" },
+      { value: "none", label: "Sin acción" }
+    ];
+
+    function defaultConfig() {
+      return {
+        thresholds: {
+          edgeThreshold: 0.12,
+          cornerThreshold: 0.16,
+          maxTapDrift: 0.04,
+          doubleTapMaxMs: 350,
+          bottomSwipeCooldownMs: 400,
+          bottomSwipeMinDelta: 0.06,
+          continuousSwipeStep: 0.02
+        },
+        volume: { mode: "osd", stepPercent: 2.0 },
+        brightness: { stepPercent: 5 },
+        zones: {
+          edgeRight: { enabled: true, action: "volume" },
+          edgeLeft: { enabled: true, action: "brightness" },
+          edgeTop: { enabled: true, action: "horizontal_scroll" },
+          edgeBottom: { enabled: true, action: "media_track" },
+          cornerTopLeft: { enabled: true, action: "mic_mute" },
+          cornerTopRight: { enabled: true, action: "volume_mute" },
+          cornerBottomRight: { enabled: true, action: "media_play_pause" },
+          cornerBottomLeft: { enabled: true, action: "hotkey", keys: ["WIN", "SHIFT", "S"] }
+        }
+      };
+    }
+
+    let config = defaultConfig();
+    let selectedZone = "edgeRight";
+    let serviceActive = true;
+    let recordingTarget = null;
+
+    function actionShortLabel(zoneKey, zoneCfg) {
+      if (!zoneCfg.enabled) return "OFF";
+      if (zoneCfg.action === "hotkey" && zoneCfg.keys && zoneCfg.keys.length) {
+        return zoneCfg.keys.join("+");
+      }
+      const map = {
+        volume: "VOL",
+        brightness: "BRT",
+        horizontal_scroll: "H-SCRL",
+        zoom: "ZOOM",
+        media_track: "TRACK",
+        volume_mute: "MUTE",
+        mic_mute: "MIC",
+        media_play_pause: "PLAY",
+        hotkey: "KEY",
+        none: "NONE"
+      };
+      return map[zoneCfg.action] || zoneCfg.action.toUpperCase();
+    }
+
+    function renderTouchpadMap() {
+      const e = config.thresholds.edgeThreshold * 100;
+      const c = config.thresholds.cornerThreshold * 100;
+
+      const styles = {
+        edgeTop:    { top: 0, left: `${c}%`, width: `${100 - 2*c}%`, height: `${e}%` },
+        edgeBottom: { bottom: 0, left: `${c}%`, width: `${100 - 2*c}%`, height: `${e}%` },
+        edgeLeft:   { left: 0, top: `${c}%`, width: `${e}%`, height: `${100 - 2*c}%` },
+        edgeRight:  { right: 0, top: `${c}%`, width: `${e}%`, height: `${100 - 2*c}%` },
+        cornerTopLeft:     { top: 0, left: 0, width: `${c}%`, height: `${c}%` },
+        cornerTopRight:    { top: 0, right: 0, width: `${c}%`, height: `${c}%` },
+        cornerBottomLeft:  { bottom: 0, left: 0, width: `${c}%`, height: `${c}%` },
+        cornerBottomRight: { bottom: 0, right: 0, width: `${c}%`, height: `${c}%` }
+      };
+
+      for (const [key, st] of Object.entries(styles)) {
+        const el = document.getElementById(`z-${key}`);
+        el.style.top = st.top ?? "auto";
+        el.style.bottom = st.bottom ?? "auto";
+        el.style.left = st.left ?? "auto";
+        el.style.right = st.right ?? "auto";
+        el.style.width = st.width;
+        el.style.height = st.height;
+
+        const z = config.zones[key];
+        el.classList.toggle("selected", key === selectedZone);
+        el.classList.toggle("disabled", !z.enabled);
+        el.textContent = `${ZONE_META[key].short}:${actionShortLabel(key, z)}`;
+      }
+    }
+
+    function renderInspector() {
+      const meta = ZONE_META[selectedZone];
+      const z = config.zones[selectedZone];
+
+      document.getElementById("zoneTitle").textContent = meta.label;
+      document.getElementById("zoneEnabled").checked = !!z.enabled;
+
+      const sel = document.getElementById("zoneAction");
+      sel.innerHTML = "";
+      const options = meta.type === "edge" ? EDGE_ACTIONS : CORNER_ACTIONS;
+      for (const opt of options) {
+        const o = document.createElement("option");
+        o.value = opt.value;
+        o.textContent = opt.label;
+        sel.appendChild(o);
+      }
+      sel.value = z.action;
+
+      const isHotkey = z.action === "hotkey";
+      document.getElementById("cornerHotkeyWrap").style.display = (isHotkey && meta.type === "corner") ? "flex" : "none";
+      document.getElementById("edgeHotkeyWrap").style.display = (isHotkey && meta.type === "edge") ? "block" : "none";
+
+      document.getElementById("recCornerKey").textContent =
+        (z.keys && z.keys.length) ? z.keys.join(" + ") : "Presiona teclas...";
+      document.getElementById("recEdgePos").textContent =
+        (z.keysPositive && z.keysPositive.length) ? z.keysPositive.join(" + ") : "Presiona teclas...";
+      document.getElementById("recEdgeNeg").textContent =
+        (z.keysNegative && z.keysNegative.length) ? z.keysNegative.join(" + ") : "Presiona teclas...";
+    }
+
+    function renderSlidersAndStats() {
+      const t = config.thresholds;
+      document.getElementById("rng-edgeThreshold").value = t.edgeThreshold;
+      document.getElementById("val-edgeThreshold").textContent = `${Math.round(t.edgeThreshold * 100)}%`;
+
+      document.getElementById("rng-cornerThreshold").value = t.cornerThreshold;
+      document.getElementById("val-cornerThreshold").textContent = `${Math.round(t.cornerThreshold * 100)}%`;
+
+      document.getElementById("rng-continuousSwipeStep").value = t.continuousSwipeStep;
+      document.getElementById("val-continuousSwipeStep").textContent = t.continuousSwipeStep.toFixed(3);
+
+      document.getElementById("rng-doubleTapMaxMs").value = t.doubleTapMaxMs;
+      document.getElementById("val-doubleTapMaxMs").textContent = `${t.doubleTapMaxMs} ms`;
+
+      document.getElementById("rng-maxTapDrift").value = t.maxTapDrift;
+      document.getElementById("val-maxTapDrift").textContent = t.maxTapDrift.toFixed(3);
+
+      document.getElementById("rng-bottomSwipeCooldownMs").value = t.bottomSwipeCooldownMs;
+      document.getElementById("val-bottomSwipeCooldownMs").textContent = `${t.bottomSwipeCooldownMs} ms`;
+
+      document.querySelectorAll('input[name="volMode"]').forEach(r => {
+        r.checked = (r.value === config.volume.mode);
+      });
+      document.getElementById("rng-volStep").value = config.volume.stepPercent;
+      document.getElementById("val-volStep").textContent = `${config.volume.stepPercent}%`;
+      document.getElementById("rng-brightStep").value = config.brightness.stepPercent;
+      document.getElementById("val-brightStep").textContent = `${config.brightness.stepPercent}%`;
+
+      const activeZones = Object.values(config.zones).filter(z => z.enabled && z.action !== "none").length;
+      document.getElementById("stat-zones").textContent = `${activeZones}/8`;
+      document.getElementById("stat-edge").textContent = `${Math.round(t.edgeThreshold * 100)}%`;
+      document.getElementById("stat-corner").textContent = `${Math.round(t.cornerThreshold * 100)}%`;
+      document.getElementById("stat-tap").textContent = `${t.doubleTapMaxMs}ms`;
+    }
+
+    function renderJsonPreview() {
+      document.getElementById("jsonPreview").textContent = JSON.stringify(config, null, 2);
+    }
+
+    function renderAll() {
+      renderTouchpadMap();
+      renderInspector();
+      renderSlidersAndStats();
+      renderJsonPreview();
+    }
+
+    document.querySelectorAll(".zone").forEach(el => {
+      el.addEventListener("click", () => {
+        selectedZone = el.dataset.zone;
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        document.querySelector('[data-tab="inspector"]').classList.add("active");
+        document.getElementById("tab-inspector").classList.add("active");
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+      });
+    });
+
+    document.getElementById("zoneEnabled").addEventListener("change", (e) => {
+      config.zones[selectedZone].enabled = e.target.checked;
+      renderAll();
+    });
+    document.getElementById("zoneAction").addEventListener("change", (e) => {
+      config.zones[selectedZone].action = e.target.value;
+      renderAll();
+    });
+
+    function startRecording(btn, field) {
+      document.querySelectorAll(".hotkey-btn").forEach(b => b.classList.remove("recording"));
+      recordingTarget = { btn, field };
+      btn.classList.add("recording");
+      btn.textContent = "PULSA COMBINACIÓN...";
+    }
+
+    document.getElementById("recCornerKey").addEventListener("click", (e) => startRecording(e.target, "keys"));
+    document.getElementById("recEdgePos").addEventListener("click", (e) => startRecording(e.target, "keysPositive"));
+    document.getElementById("recEdgeNeg").addEventListener("click", (e) => startRecording(e.target, "keysNegative"));
+
+    document.getElementById("clearCornerKey").addEventListener("click", () => {
+      config.zones[selectedZone].keys = [];
+      renderAll();
+    });
+    document.getElementById("clearEdgePos").addEventListener("click", () => {
+      config.zones[selectedZone].keysPositive = [];
+      renderAll();
+    });
+    document.getElementById("clearEdgeNeg").addEventListener("click", () => {
+      config.zones[selectedZone].keysNegative = [];
+      renderAll();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (!recordingTarget) return;
+      e.preventDefault();
+
+      const keys = [];
+      if (e.ctrlKey) keys.push("CTRL");
+      if (e.shiftKey) keys.push("SHIFT");
+      if (e.altKey) keys.push("ALT");
+      if (e.metaKey) keys.push("WIN");
+
+      const ignore = ["Control", "Shift", "Alt", "Meta"];
+      if (!ignore.includes(e.key)) {
+        let k = e.key.toUpperCase();
+        if (k === " ") k = "SPACE";
+        if (k === "ESCAPE") k = "ESC";
+        if (k === "ARROWUP") k = "UP";
+        if (k === "ARROWDOWN") k = "DOWN";
+        if (k === "ARROWLEFT") k = "LEFT";
+        if (k === "ARROWRIGHT") k = "RIGHT";
+        keys.push(k);
+
+        config.zones[selectedZone][recordingTarget.field] = keys;
+        recordingTarget.btn.classList.remove("recording");
+        recordingTarget = null;
+        renderAll();
+      }
+    });
+
+    function bindSlider(id, setter) {
+      document.getElementById(id).addEventListener("input", (e) => {
+        setter(parseFloat(e.target.value));
+        renderAll();
+      });
+    }
+    bindSlider("rng-edgeThreshold", v => config.thresholds.edgeThreshold = v);
+    bindSlider("rng-cornerThreshold", v => config.thresholds.cornerThreshold = v);
+    bindSlider("rng-continuousSwipeStep", v => config.thresholds.continuousSwipeStep = v);
+    bindSlider("rng-doubleTapMaxMs", v => config.thresholds.doubleTapMaxMs = Math.round(v));
+    bindSlider("rng-maxTapDrift", v => config.thresholds.maxTapDrift = v);
+    bindSlider("rng-bottomSwipeCooldownMs", v => config.thresholds.bottomSwipeCooldownMs = Math.round(v));
+    bindSlider("rng-volStep", v => config.volume.stepPercent = v);
+    bindSlider("rng-brightStep", v => config.brightness.stepPercent = Math.round(v));
+
+    document.querySelectorAll('input[name="volMode"]').forEach(r => {
+      r.addEventListener("change", (e) => {
+        config.volume.mode = e.target.value;
+        renderAll();
+      });
+    });
+
+    document.getElementById("profileSelect").addEventListener("change", (e) => {
+      const p = e.target.value;
+      config = defaultConfig();
+      if (p === "media") {
+        config.zones.edgeTop = { enabled: true, action: "zoom" };
+        config.zones.cornerBottomLeft = { enabled: true, action: "hotkey", keys: ["ALT", "TAB"] };
+      } else if (p === "design") {
+        config.zones.edgeTop = { enabled: true, action: "horizontal_scroll" };
+        config.zones.edgeRight = { enabled: true, action: "zoom" };
+      }
+      renderAll();
+    });
+
+    document.getElementById("toggleServiceBtn").addEventListener("click", (e) => {
+      serviceActive = !serviceActive;
+      const pill = document.getElementById("statusBadge");
+      document.getElementById("statusText").textContent = serviceActive ? "Activo" : "Pausado";
+      pill.classList.toggle("paused", !serviceActive);
+      e.target.textContent = serviceActive ? "Pausar" : "Reanudar";
+    });
+
+    document.getElementById("copyJsonBtn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(JSON.stringify(config, null, 2));
+      document.getElementById("saveNote").textContent = "SYS :: JSON COPIADO AL PORTAPAPELES";
+    });
+    document.getElementById("downloadJsonBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(config, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "config.json";
+      a.click();
+    });
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      if (confirm("¿Restaurar todos los valores por defecto?")) {
+        config = defaultConfig();
+        document.getElementById("profileSelect").value = "default";
+        renderAll();
+      }
+    });
+
+    renderAll();
+
+    // --- Telemetría en vivo + Pincelada suave en Canvas ---
+    (function initTouchTrail() {
+      const canvas = document.getElementById("trailCanvas");
+      const ctx = canvas.getContext("2d");
+      const mapEl = document.getElementById("touchpadMap");
+      const wsTag = document.getElementById("wsTag");
+      const liveCoords = document.getElementById("liveCoords");
+
+      let strokes = [];
+      let currentStroke = null;
+      let pointerDown = false;
+      let trailEnabled = true;
+      const TRAIL_LIFE_MS = 550;
+      const MAX_POINTS_PER_STROKE = 42;
+
+      const toggleTrailBtn = document.getElementById("toggleTrailBtn");
+      toggleTrailBtn.addEventListener("click", () => {
+        trailEnabled = !trailEnabled;
+        toggleTrailBtn.textContent = trailEnabled ? "Estela: ON" : "Estela: OFF";
+        toggleTrailBtn.style.opacity = trailEnabled ? "1" : "0.6";
+        if (!trailEnabled) {
+          strokes = [];
+          currentStroke = null;
+          pointerDown = false;
+        }
+      });
+
+      function resizeTrail() {
+        const rect = mapEl.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener("resize", resizeTrail);
+      resizeTrail();
+
+      function pushTouchPoint(nx, ny, down) {
+        const now = performance.now();
+        liveCoords.textContent = down
+          ? `X: ${nx.toFixed(4)} | Y: ${ny.toFixed(4)} · DOWN`
+          : `X: ${nx.toFixed(4)} | Y: ${ny.toFixed(4)} · UP`;
+
+        if (!trailEnabled) {
+          pointerDown = false;
+          currentStroke = null;
+          return;
+        }
+
+        if (down) {
+          if (!pointerDown || !currentStroke) {
+            currentStroke = [{ x: nx, y: ny, t: now }];
+            strokes.push(currentStroke);
+            pointerDown = true;
+          } else {
+            const prev = currentStroke[currentStroke.length - 1];
+            const dist = Math.hypot(nx - prev.x, ny - prev.y);
+            if (dist > 0.002) {
+              currentStroke.push({ x: nx, y: ny, t: now });
+              if (currentStroke.length > MAX_POINTS_PER_STROKE) {
+                currentStroke.shift();
+              }
+            } else {
+              prev.t = now;
+            }
+          }
+        } else {
+          pointerDown = false;
+          currentStroke = null;
+        }
+      }
+
+      function flashZone(zoneName) {
+        const el = document.getElementById(`z-${zoneName}`);
+        if (!el) return;
+        el.classList.add("flash");
+        setTimeout(() => el.classList.remove("flash"), 180);
+      }
+
+      function drawLoop() {
+        const rect = mapEl.getBoundingClientRect();
+        const w = rect.width;
+        const h = rect.height;
+        const now = performance.now();
+
+        ctx.clearRect(0, 0, w, h);
+        if (!trailEnabled) {
+          requestAnimationFrame(drawLoop);
+          return;
+        }
+
+        for (let s = strokes.length - 1; s >= 0; s--) {
+          const st = strokes[s];
+          while (st.length > 0 && (now - st[0].t) >= TRAIL_LIFE_MS) {
+            st.shift();
+          }
+          if (st.length === 0) {
+            if (st === currentStroke) currentStroke = null;
+            strokes.splice(s, 1);
+          }
+        }
+
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.shadowBlur = 5;
+        ctx.shadowColor = "rgba(255, 255, 255, 0.35)";
+
+        for (const stroke of strokes) {
+          if (stroke.length < 2) continue;
+
+          for (let i = 1; i < stroke.length; i++) {
+            const p0 = stroke[i - 1];
+            const p1 = stroke[i];
+            const age = now - p1.t;
+            const timeFactor = Math.max(0, 1 - age / TRAIL_LIFE_MS);
+            const posFactor = i / (stroke.length - 1);
+            const weight = timeFactor * (0.25 + 0.75 * posFactor);
+
+            const x0 = p0.x * w;
+            const y0 = p0.y * h;
+            const x1 = p1.x * w;
+            const y1 = p1.y * h;
+
+            let startX = x0, startY = y0, ctrlX = x0, ctrlY = y0, endX = x1, endY = y1;
+            if (i > 1) {
+              const pPrev = stroke[i - 2];
+              startX = ((pPrev.x + p0.x) * 0.5) * w;
+              startY = ((pPrev.y + p0.y) * 0.5) * h;
+            }
+            if (i < stroke.length - 1) {
+              endX = (x0 + x1) * 0.5;
+              endY = (y0 + y1) * 0.5;
+            }
+
+            ctx.beginPath();
+            ctx.moveTo(startX, startY);
+            ctx.quadraticCurveTo(ctrlX, ctrlY, endX, endY);
+            ctx.strokeStyle = `rgba(244, 244, 245, ${(weight * 0.95).toFixed(3)})`;
+            ctx.lineWidth = Math.max(0.5, weight * 4.8);
+            ctx.stroke();
+          }
+        }
+        ctx.shadowBlur = 0;
+
+        requestAnimationFrame(drawLoop);
+      }
+      requestAnimationFrame(drawLoop);
+
+      let ws = null;
+      let wsConnected = false;
+
+      function connectWs() {
+        try {
+          ws = new WebSocket("ws://127.0.0.1:8765");
+          ws.onopen = () => {
+            wsConnected = true;
+            wsTag.textContent = "TELEMETRY :: LIVE";
+            wsTag.style.color = "#f4f4f5";
+          };
+          ws.onmessage = (ev) => {
+            try {
+              const msg = JSON.parse(ev.data);
+              if (msg.type === "touch") {
+                pushTouchPoint(msg.x, msg.y, !!msg.down);
+              } else if (msg.type === "gesture") {
+                flashZone(msg.zone);
+              }
+            } catch (_) {}
+          };
+          ws.onclose = () => {
+            wsConnected = false;
+            wsTag.textContent = "TELEMETRY :: OFFLINE";
+            wsTag.style.color = "";
+            setTimeout(connectWs, 2000);
+          };
+          ws.onerror = () => {
+            ws.close();
+          };
+        } catch (_) {
+          setTimeout(connectWs, 2000);
+        }
+      }
+      connectWs();
+
+      let mouseDown = false;
+      mapEl.addEventListener("mousedown", (e) => {
+        if (wsConnected) return;
+        mouseDown = true;
+        const r = mapEl.getBoundingClientRect();
+        pushTouchPoint((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, true);
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (wsConnected || !mouseDown) return;
+        const r = mapEl.getBoundingClientRect();
+        const nx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+        const ny = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+        pushTouchPoint(nx, ny, true);
+      });
+      window.addEventListener("mouseup", () => {
+        if (wsConnected || !mouseDown) return;
+        mouseDown = false;
+        pushTouchPoint(0, 0, false);
+      });
+    })();
+  </script>
+</body>
+</html>
