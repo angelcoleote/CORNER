@@ -1,5 +1,6 @@
 # Binarios y objetos compilados
 *.exe
+!corner.exe
 *.o
 *.obj
 *.dll

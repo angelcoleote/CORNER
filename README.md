@@ -28,11 +28,20 @@ Incluye una interfaz gráfica embebida (servida localmente en `http://127.0.0.1:
 
 *(Incluye regla anti-falsos positivos: ignora gestos iniciados en el centro o con más de 1 dedo, recarga automática de `config.json` en caliente y cambio de icono en la bandeja del sistema entre **Activo** y **Pausado**).*
 
-## Uso rápido
+## Uso rápido (sin compilar)
 
-1. Ejecuta `corner.exe` (se aloja en la bandeja del sistema de Windows 11).
-2. Haz **doble clic** en el icono de `CORNER` en la bandeja (o clic derecho → **Abrir CORNER**) para abrir el configurador visual.
-3. Ajusta zonas, atajos, umbrales o perfiles desde la interfaz: los cambios se guardan y aplican al instante en `config.json`.
+1. Descarga [`corner.exe`](corner.exe) directamente desde este repositorio (y opcionalmente [`config.json`](config.json); si no existe, `corner.exe` lo crea automáticamente al iniciar).
+2. Ejecuta `corner.exe` (se aloja en la bandeja del sistema de Windows 11).
+3. Haz **doble clic** en el icono de `CORNER` en la bandeja (o clic derecho → **Abrir CORNER**) para abrir el configurador visual.
+4. Ajusta zonas, atajos, umbrales o perfiles desde la interfaz: los cambios se guardan y aplican al instante en `config.json`.
+
+## Requisitos para correr la app
+
+- **Sistema operativo:** Windows 11 (x64) *(compatible también con Windows 10)*.
+- **Hardware:** **Windows Precision Touchpad** *(puedes verificarlo en Windows en `Configuración → Bluetooth y dispositivos → Panel táctil`)*.
+- **Interfaz visual:** **Microsoft Edge** (preinstalado en Windows 11) o cualquier navegador moderno en `http://127.0.0.1:8765`.
+- **Dependencias externas:** Ninguna (`corner.exe` está compilado de forma estática y embebe su propia UI e iconos).
+- **Nota:** El control de brillo (borde izquierdo) usa WMI (`root\wmi`), por lo que aplica a pantallas integradas de laptop (no a monitores externos).
 
 ## Compilación (MSYS2 / MinGW-w64 UCRT64)
 
