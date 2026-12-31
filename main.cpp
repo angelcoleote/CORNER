@@ -1,3 +1,4 @@
+#include "gesture_engine.hpp"
 #include "touchpad.hpp"
 
 #include <windows.h>
@@ -7,20 +8,45 @@
 
 namespace {
 TouchpadReader g_reader;
+GestureEngine g_gestureEngine;
+bool g_wasDown = false;
 
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
         case WM_INPUT: {
             std::vector<TouchContact> contacts;
             if (g_reader.handleRawInput(reinterpret_cast<HRAWINPUT>(lParam), contacts)) {
+                bool anyDown = false;
                 for (const auto& c : contacts) {
-                    std::cout << "[Touch] ID=" << c.contactId
-                              << " | State=" << (c.tipDown ? "Down" : "Up  ")
-                              << " | normX=" << std::fixed << std::setprecision(4) << c.normX
-                              << " | normY=" << std::fixed << std::setprecision(4) << c.normY
-                              << " | raw=(" << c.rawX << "," << c.rawY << ")"
-                              << " | X:[" << c.minX << ".." << c.maxX << "]"
-                              << " Y:[" << c.minY << ".." << c.maxY << "]\n";
+                    if (c.tipDown) {
+                        anyDown = true;
+                        if (!g_wasDown) {
+                            std::cout << "[START] normX=" << std::fixed << std::setprecision(4) << c.normX
+                                      << " | normY=" << std::fixed << std::setprecision(4) << c.normY << "\n";
+                        }
+                        break;
+                    }
+                }
+                g_wasDown = anyDown;
+
+                ULONGLONG nowMs = GetTickCount64();
+                auto events = g_gestureEngine.processContacts(contacts, nowMs);
+                for (const auto& ev : events) {
+                    if (ev.type == GestureType::CornerDoubleTap) {
+                        std::cout << "[GESTURE] CornerDoubleTap | Corner="
+                                  << GestureEngine::cornerToString(ev.corner) << "\n";
+                    } else {
+                        std::string dir;
+                        if (ev.edge == EdgeZone::Left || ev.edge == EdgeZone::Right) {
+                            dir = (ev.delta < 0.0) ? "UP" : "DOWN";
+                        } else {
+                            dir = (ev.delta > 0.0) ? "RIGHT" : "LEFT";
+                        }
+                        std::cout << "[GESTURE] EdgeSwipe       | Edge="
+                                  << std::setw(6) << std::left << GestureEngine::edgeToString(ev.edge)
+                                  << " | Dir=" << std::setw(5) << dir
+                                  << " | delta=" << std::fixed << std::setprecision(4) << ev.delta << "\n";
+                    }
                 }
             }
             return 0;
@@ -37,7 +63,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 int main() {
     SetConsoleOutputCP(CP_UTF8);
 
-    const char* className = "TouchpadDiagMessageWindow";
+    const char* className = "TouchpadGestureDiagWindow";
     WNDCLASSEXA wc{};
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = WindowProc;
@@ -49,9 +75,8 @@ int main() {
         return 1;
     }
 
-    // Ventana oculta (message-only) para recibir WM_INPUT en segundo plano
     HWND hwnd = CreateWindowExA(
-        0, className, "TouchpadDiag", 0,
+        0, className, "TouchpadGestureDiag", 0,
         0, 0, 0, 0,
         HWND_MESSAGE, nullptr, wc.hInstance, nullptr
     );
@@ -66,9 +91,14 @@ int main() {
         return 1;
     }
 
-    std::cout << "=== Fase 1: Diagnostico Precision Touchpad (Raw Input HID) ===\n";
-    std::cout << "Toca el touchpad (1 o varios dedos, bordes y esquinas).\n";
-    std::cout << "Presiona Ctrl+C en esta consola para salir.\n\n";
+    std::cout << "=== Fase 2: Diagnostico de Gestos (EdgeSwipe + CornerDoubleTap) ===\n";
+    std::cout << "Prueba:\n";
+    std::cout << "  - Deslizar en bordes Izquierdo/Derecho (arriba/abajo)\n";
+    std::cout << "  - Deslizar en bordes Superior/Inferior (izquierda/derecha)\n";
+    std::cout << "  - Doble toque rapido en las 4 esquinas\n";
+    std::cout << "  - Tocar el centro y salir al borde (debe ignorarse)\n";
+    std::cout << "  - Usar 2 dedos en el borde (debe ignorarse)\n";
+    std::cout << "Presiona Ctrl+C para salir.\n\n";
 
     MSG msg;
     while (GetMessageA(&msg, nullptr, 0, 0) > 0) {

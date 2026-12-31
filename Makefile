@@ -4,7 +4,7 @@ LDFLAGS_CONSOLE = -lhid -luser32
 LDFLAGS_GUI = -mwindows -lhid -luser32 -lole32 -lwbemuuid -loleaut32
 
 TARGET = touchpad_diag.exe
-SRCS = main.cpp touchpad.cpp
+SRCS = main.cpp touchpad.cpp gesture_engine.cpp
 OBJS = $(SRCS:.cpp=.o)
 
 all: $(TARGET)
@@ -12,7 +12,7 @@ all: $(TARGET)
 $(TARGET): $(OBJS)
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS_CONSOLE)
 
-%.o: %.cpp
+%.o: %.cpp touchpad.hpp gesture_engine.hpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 clean:
