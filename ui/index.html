@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CORNER — Touchpad Precision Utility</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23050506' stroke='%2371717A' stroke-width='2'/%3E%3Cpath d='M12 22V12h10M42 12h10v10M12 42v10h10M52 42v10H42' fill='none' stroke='%23F4F4F5' stroke-width='5' stroke-linecap='square'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23F4F4F5'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500;700&family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -561,6 +562,82 @@
       font-size: 11px;
       color: var(--muted);
     }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 5, 6, 0.82);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 2px;
+      padding: 22px 24px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
+    }
+    .modal-title {
+      font-family: var(--font-pixel);
+      font-size: 16px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin: 4px 0 14px 0;
+      color: var(--text);
+    }
+    .modal-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .modal-field label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+    }
+    .modal-field input,
+    .modal-field select {
+      width: 100%;
+      background: #060607;
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 2px;
+      padding: 9px 11px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      outline: none;
+    }
+    .modal-field input:focus,
+    .modal-field select:focus {
+      border-color: var(--text);
+    }
+    .modal-error {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #fca5a5;
+      min-height: 16px;
+      margin-bottom: 12px;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--line);
+    }
   </style>
 </head>
 <body>
@@ -577,12 +654,19 @@
       </div>
 
       <div class="topbar-actions">
-        <select id="profileSelect" title="Perfiles rápidos">
+        <div id="activeProfileBadge" class="status-pill" title="Perfil global activo en toda la computadora">
+          <span class="status-dot"></span>
+          <span id="activeProfileLabel">PERFIL: DEFAULT</span>
+        </div>
+        <select id="profileSelect" title="Perfil activo global">
           <option value="default">Perfil: Default</option>
           <option value="media">Perfil: Multimedia</option>
-          <option value="design">Perfil: Diseño / CAD</option>
         </select>
+        <button id="newProfileBtn" type="button" title="Crear un nuevo perfil personalizado">+ Nuevo perfil</button>
+        <button id="deleteProfileBtn" type="button" class="danger" style="display:none;" title="Eliminar perfil personalizado actual">Eliminar</button>
+        <button id="autostartBtn" type="button" title="Iniciar automáticamente con Windows">Inicio Windows: OFF</button>
         <button id="toggleServiceBtn" type="button">Pausar</button>
+        <button id="applyConfigBtn" class="primary" type="button">Guardar y Aplicar</button>
       </div>
     </header>
 
@@ -802,6 +886,44 @@
       <span id="saveNote">CORNER :: READY — SIN ERRORES DE ESQUEMA</span>
       <button id="resetBtn" class="danger" type="button">Restaurar defaults</button>
     </footer>
+  </div>
+
+  <!-- Modal: Nuevo Perfil -->
+  <div id="profileModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <form id="profileModalForm" class="modal-card">
+      <div class="section-kicker">[PROFILE // CREATE]</div>
+      <h3 id="profileModalTitle" class="modal-title">Nuevo perfil</h3>
+      <div class="modal-field">
+        <label for="newProfileName">Nombre del perfil</label>
+        <input id="newProfileName" type="text" maxlength="32" placeholder="Ej. Edición, Gaming, Oficina..." autocomplete="off" />
+      </div>
+      <div class="modal-field">
+        <label for="newProfileBase">Configuración base</label>
+        <select id="newProfileBase">
+          <option value="current">Copiar configuración actual</option>
+          <option value="default">Partir de Perfil: Default</option>
+          <option value="media">Partir de Perfil: Multimedia</option>
+        </select>
+      </div>
+      <div id="newProfileError" class="modal-error"></div>
+      <div class="modal-actions">
+        <button id="cancelProfileModalBtn" type="button">Cancelar</button>
+        <button type="submit" class="primary">Crear perfil</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Modal: Confirmación -->
+  <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-card">
+      <div class="section-kicker">[SYSTEM // CONFIRM]</div>
+      <h3 id="confirmModalTitle" class="modal-title">Confirmar acción</h3>
+      <p id="confirmModalMsg" style="font-size:13px; color:var(--muted); margin:0 0 18px 0; line-height:1.5;"></p>
+      <div class="modal-actions">
+        <button id="confirmCancelBtn" type="button">Cancelar</button>
+        <button id="confirmOkBtn" type="button" class="danger">Confirmar</button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -1025,11 +1147,161 @@
       document.getElementById("jsonPreview").textContent = JSON.stringify(config, null, 2);
     }
 
-    function renderAll() {
+    const API_BASE = (location.protocol === "http:" || location.protocol === "https:")
+      ? ""
+      : "http://127.0.0.1:8765";
+    let autostartEnabled = false;
+    let isDirty = false;
+    let autoSaveTimer = null;
+
+    function updateServiceUi() {
+      const pill = document.getElementById("statusBadge");
+      document.getElementById("statusText").textContent = serviceActive ? "Activo" : "Pausado";
+      pill.classList.toggle("paused", !serviceActive);
+      document.getElementById("toggleServiceBtn").textContent = serviceActive ? "Pausar" : "Reanudar";
+    }
+
+    function updateAutostartUi() {
+      const btn = document.getElementById("autostartBtn");
+      btn.textContent = autostartEnabled ? "Inicio Windows: ON" : "Inicio Windows: OFF";
+      btn.style.borderColor = autostartEnabled ? "rgba(244, 244, 245, 0.55)" : "";
+    }
+
+    function applyBackendState(state, forceConfig = false) {
+      if (typeof state.paused === "boolean") {
+        serviceActive = !state.paused;
+        updateServiceUi();
+      }
+      if (typeof state.autostart === "boolean") {
+        autostartEnabled = state.autostart;
+        updateAutostartUi();
+      }
+      if (state.config && state.config.thresholds && state.config.zones && (forceConfig || !isDirty)) {
+        config = state.config;
+        isDirty = false;
+        renderAll(false);
+      }
+    }
+
+    async function loadBackendState(forceConfig = true) {
+      try {
+        const res = await fetch(`${API_BASE}/api/state`, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        applyBackendState(data, forceConfig);
+      } catch (_) {}
+    }
+
+    async function saveConfigToBackend(showButtonFeedback = false) {
+      const btn = document.getElementById("applyConfigBtn");
+      try {
+        const res = await fetch(`${API_BASE}/api/config`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(config, null, 2)
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        isDirty = false;
+        document.getElementById("saveNote").textContent = "CORNER :: CONFIGURACIÓN GUARDADA Y APLICADA";
+        if (showButtonFeedback) {
+          btn.textContent = "APLICADO ✓";
+          setTimeout(() => { btn.textContent = "Guardar y Aplicar"; }, 1500);
+        }
+      } catch (_) {
+        document.getElementById("saveNote").textContent = "CORNER :: MODO OFFLINE (ABRE CORNER.EXE PARA APLICAR)";
+      }
+    }
+
+    function scheduleAutoSave() {
+      isDirty = true;
+      document.getElementById("saveNote").textContent = "CORNER :: SINCRONIZANDO CAMBIOS...";
+      if (autoSaveTimer) clearTimeout(autoSaveTimer);
+      autoSaveTimer = setTimeout(() => {
+        saveConfigToBackend(false);
+      }, 350);
+    }
+
+    const PROFILES_STORAGE_KEY = "corner_custom_profiles_v1";
+    const ACTIVE_PROFILE_KEY = "corner_active_profile_v1";
+    let customProfiles = {};
+    let activeProfileId = localStorage.getItem(ACTIVE_PROFILE_KEY) || "default";
+
+    try {
+      const rawProfiles = localStorage.getItem(PROFILES_STORAGE_KEY);
+      if (rawProfiles) customProfiles = JSON.parse(rawProfiles) || {};
+    } catch (_) {
+      customProfiles = {};
+    }
+    if (activeProfileId !== "default" && activeProfileId !== "media" && !customProfiles[activeProfileId]) {
+      activeProfileId = "default";
+    }
+
+    function persistProfiles() {
+      try {
+        localStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(customProfiles));
+        localStorage.setItem(ACTIVE_PROFILE_KEY, activeProfileId);
+      } catch (_) {}
+    }
+
+    function renderProfileControls() {
+      const sel = document.getElementById("profileSelect");
+      const delBtn = document.getElementById("deleteProfileBtn");
+      const label = document.getElementById("activeProfileLabel");
+      const badge = document.getElementById("activeProfileBadge");
+
+      sel.innerHTML = "";
+      const builtins = [
+        { id: "default", name: "Perfil: Default" },
+        { id: "media", name: "Perfil: Multimedia" }
+      ];
+      for (const b of builtins) {
+        const opt = document.createElement("option");
+        opt.value = b.id;
+        opt.textContent = b.name;
+        sel.appendChild(opt);
+      }
+      for (const name of Object.keys(customProfiles)) {
+        const opt = document.createElement("option");
+        opt.value = name;
+        opt.textContent = `Perfil: ${name}`;
+        sel.appendChild(opt);
+      }
+
+      sel.value = activeProfileId;
+      const isCustom = activeProfileId !== "default" && activeProfileId !== "media";
+      delBtn.style.display = isCustom ? "inline-flex" : "none";
+
+      const displayName = activeProfileId === "default"
+        ? "DEFAULT"
+        : activeProfileId === "media"
+          ? "MULTIMEDIA"
+          : activeProfileId.toUpperCase();
+      label.textContent = `PERFIL: ${displayName}`;
+      badge.classList.toggle("paused", !serviceActive);
+    }
+
+    function builtinProfileConfig(id) {
+      const c = defaultConfig();
+      if (id === "media") {
+        c.zones.edgeTop = { enabled: true, action: "zoom" };
+        c.zones.cornerBottomLeft = { enabled: true, action: "hotkey", keys: ["ALT", "TAB"] };
+      }
+      return c;
+    }
+
+    function renderAll(markDirty = true) {
       renderTouchpadMap();
       renderInspector();
       renderSlidersAndStats();
       renderJsonPreview();
+      renderProfileControls();
+      if (markDirty) {
+        if (activeProfileId !== "default" && activeProfileId !== "media") {
+          customProfiles[activeProfileId] = JSON.parse(JSON.stringify(config));
+          persistProfiles();
+        }
+        scheduleAutoSave();
+      }
     }
 
     document.querySelectorAll(".zone").forEach(el => {
@@ -1039,7 +1311,7 @@
         document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
         document.querySelector('[data-tab="inspector"]').classList.add("active");
         document.getElementById("tab-inspector").classList.add("active");
-        renderAll();
+        renderAll(false);
       });
     });
 
@@ -1136,24 +1408,154 @@
     });
 
     document.getElementById("profileSelect").addEventListener("change", (e) => {
-      const p = e.target.value;
-      config = defaultConfig();
-      if (p === "media") {
-        config.zones.edgeTop = { enabled: true, action: "zoom" };
-        config.zones.cornerBottomLeft = { enabled: true, action: "hotkey", keys: ["ALT", "TAB"] };
-      } else if (p === "design") {
-        config.zones.edgeTop = { enabled: true, action: "horizontal_scroll" };
-        config.zones.edgeRight = { enabled: true, action: "zoom" };
+      activeProfileId = e.target.value;
+      if (activeProfileId === "default" || activeProfileId === "media") {
+        config = builtinProfileConfig(activeProfileId);
+      } else if (customProfiles[activeProfileId]) {
+        config = JSON.parse(JSON.stringify(customProfiles[activeProfileId]));
       }
+      persistProfiles();
       renderAll();
     });
 
-    document.getElementById("toggleServiceBtn").addEventListener("click", (e) => {
+    const profileModal = document.getElementById("profileModal");
+    const profileModalForm = document.getElementById("profileModalForm");
+    const newProfileNameInput = document.getElementById("newProfileName");
+    const newProfileBaseSelect = document.getElementById("newProfileBase");
+    const newProfileError = document.getElementById("newProfileError");
+
+    function closeProfileModal() {
+      profileModal.classList.remove("open");
+      newProfileError.textContent = "";
+    }
+
+    document.getElementById("newProfileBtn").addEventListener("click", () => {
+      newProfileNameInput.value = "";
+      newProfileBaseSelect.value = "current";
+      newProfileError.textContent = "";
+      profileModal.classList.add("open");
+      setTimeout(() => newProfileNameInput.focus(), 20);
+    });
+
+    document.getElementById("cancelProfileModalBtn").addEventListener("click", closeProfileModal);
+    profileModal.addEventListener("click", (e) => {
+      if (e.target === profileModal) closeProfileModal();
+    });
+
+    profileModalForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = newProfileNameInput.value.trim();
+      if (!name) {
+        newProfileError.textContent = "Escribe un nombre para el perfil.";
+        newProfileNameInput.focus();
+        return;
+      }
+      if (name.toLowerCase() === "default" || name.toLowerCase() === "media") {
+        newProfileError.textContent = "Ese nombre está reservado para los perfiles base.";
+        newProfileNameInput.focus();
+        return;
+      }
+      if (customProfiles[name]) {
+        newProfileError.textContent = "Ya existe un perfil con ese nombre.";
+        newProfileNameInput.focus();
+        return;
+      }
+
+      const base = newProfileBaseSelect.value;
+      const snapshot = (base === "default" || base === "media")
+        ? builtinProfileConfig(base)
+        : JSON.parse(JSON.stringify(config));
+
+      customProfiles[name] = snapshot;
+      activeProfileId = name;
+      config = JSON.parse(JSON.stringify(snapshot));
+      persistProfiles();
+      closeProfileModal();
+      renderAll();
+    });
+
+    const confirmModal = document.getElementById("confirmModal");
+    let confirmCallback = null;
+    function openConfirmModal(title, msg, onConfirm) {
+      document.getElementById("confirmModalTitle").textContent = title;
+      document.getElementById("confirmModalMsg").textContent = msg;
+      confirmCallback = onConfirm;
+      confirmModal.classList.add("open");
+    }
+    function closeConfirmModal() {
+      confirmModal.classList.remove("open");
+      confirmCallback = null;
+    }
+    document.getElementById("confirmCancelBtn").addEventListener("click", closeConfirmModal);
+    confirmModal.addEventListener("click", (e) => {
+      if (e.target === confirmModal) closeConfirmModal();
+    });
+    document.getElementById("confirmOkBtn").addEventListener("click", () => {
+      const cb = confirmCallback;
+      closeConfirmModal();
+      if (cb) cb();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (profileModal.classList.contains("open")) closeProfileModal();
+        if (confirmModal.classList.contains("open")) closeConfirmModal();
+      }
+    });
+
+    document.getElementById("deleteProfileBtn").addEventListener("click", () => {
+      if (activeProfileId === "default" || activeProfileId === "media") return;
+      const target = activeProfileId;
+      openConfirmModal(
+        "Eliminar perfil",
+        `¿Seguro que quieres eliminar el perfil "${target}"?`,
+        () => {
+          delete customProfiles[target];
+          activeProfileId = "default";
+          config = builtinProfileConfig("default");
+          persistProfiles();
+          renderAll();
+        }
+      );
+    });
+
+    document.getElementById("toggleServiceBtn").addEventListener("click", async () => {
+      const nextPaused = serviceActive;
+      try {
+        const res = await fetch(`${API_BASE}/api/pause`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ paused: nextPaused })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          serviceActive = !data.paused;
+          updateServiceUi();
+          return;
+        }
+      } catch (_) {}
       serviceActive = !serviceActive;
-      const pill = document.getElementById("statusBadge");
-      document.getElementById("statusText").textContent = serviceActive ? "Activo" : "Pausado";
-      pill.classList.toggle("paused", !serviceActive);
-      e.target.textContent = serviceActive ? "Pausar" : "Reanudar";
+      updateServiceUi();
+    });
+
+    document.getElementById("autostartBtn").addEventListener("click", async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/autostart`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enabled: !autostartEnabled })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          autostartEnabled = !!data.autostart;
+          updateAutostartUi();
+        }
+      } catch (_) {}
+    });
+
+    document.getElementById("applyConfigBtn").addEventListener("click", () => {
+      if (autoSaveTimer) clearTimeout(autoSaveTimer);
+      saveConfigToBackend(true);
     });
 
     let copyTimer = null;
@@ -1175,14 +1577,20 @@
       a.click();
     });
     document.getElementById("resetBtn").addEventListener("click", () => {
-      if (confirm("¿Restaurar todos los valores por defecto?")) {
-        config = defaultConfig();
-        document.getElementById("profileSelect").value = "default";
-        renderAll();
-      }
+      openConfirmModal(
+        "Restaurar valores",
+        "¿Restaurar todos los valores y zonas a la configuración por defecto?",
+        () => {
+          activeProfileId = "default";
+          config = builtinProfileConfig("default");
+          persistProfiles();
+          renderAll();
+        }
+      );
     });
 
-    renderAll();
+    renderAll(false);
+    loadBackendState(true);
 
     // --- Telemetría en vivo + Pincelada suave en Canvas ---
     (function initTouchTrail() {
@@ -1357,6 +1765,7 @@
             wsConnected = true;
             wsTag.textContent = "TELEMETRY :: LIVE";
             wsTag.style.color = "#f4f4f5";
+            loadBackendState(false);
           };
           ws.onmessage = (ev) => {
             try {
@@ -1365,6 +1774,8 @@
                 pushTouchPoint(msg.x, msg.y, !!msg.down);
               } else if (msg.type === "gesture") {
                 flashZone(msg.zone);
+              } else if (msg.type === "state") {
+                applyBackendState(msg, false);
               }
             } catch (_) {}
           };

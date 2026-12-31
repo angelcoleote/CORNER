@@ -3,18 +3,29 @@
 #include "gesture_engine.hpp"
 #include "system_actions.hpp"
 #include "touchpad.hpp"
+#include "ui_asset.hpp"
+#include "resource.hpp"
+#include "nlohmann/json.hpp"
 
 #include <windows.h>
 #include <shellapi.h>
+#include <atomic>
 #include <cstdio>
+#include <fstream>
 #include <memory>
+#include <mutex>
+#include <sstream>
 #include <string>
 #include <vector>
 
 namespace {
 constexpr UINT WM_TRAYICON = WM_APP + 1;
+constexpr UINT WM_APP_RELOAD_AND_BROADCAST = WM_APP + 2;
+constexpr UINT WM_APP_SET_PAUSE = WM_APP + 3;
+constexpr UINT WM_APP_BROADCAST_STATE = WM_APP + 4;
 constexpr UINT_PTR kTimerHotReloadId = 1;
 
+constexpr UINT ID_TRAY_OPEN_UI = 1000;
 constexpr UINT ID_TRAY_PAUSE = 1001;
 constexpr UINT ID_TRAY_AUTOSTART = 1002;
 constexpr UINT ID_TRAY_OPEN_CONFIG = 1003;
@@ -25,6 +36,7 @@ constexpr const char* kRunRegPath = "Software\\Microsoft\\Windows\\CurrentVersio
 constexpr const char* kRunValueName = "CORNER";
 
 UINT g_wmTaskbarCreated = 0;
+HWND g_hwnd = nullptr;
 
 TouchpadReader g_reader;
 GestureEngine g_gestureEngine;
@@ -33,8 +45,11 @@ TelemetryServer g_telemetry;
 AppConfig g_config;
 std::unique_ptr<ConfigWatcher> g_watcher;
 std::string g_configPath;
-bool g_paused = false;
+std::mutex g_ioMutex;
+std::atomic<bool> g_paused{false};
 NOTIFYICONDATAW g_nid{};
+HICON g_hIconActive = nullptr;
+HICON g_hIconPaused = nullptr;
 
 std::string getExecutablePath() {
     char buf[MAX_PATH]{};
@@ -82,22 +97,77 @@ bool setAutoStartEnabled(bool enable) {
 }
 
 void updateTrayTooltip() {
-    const wchar_t* tip = g_paused
+    bool paused = g_paused.load();
+    const wchar_t* tip = paused
         ? L"CORNER \u2014 Pausado"
         : L"CORNER \u2014 Activo";
     wcsncpy_s(g_nid.szTip, tip, _TRUNCATE);
-    g_nid.uFlags = NIF_TIP;
+    g_nid.hIcon = paused ? g_hIconPaused : g_hIconActive;
+    g_nid.uFlags = NIF_TIP | NIF_ICON;
     Shell_NotifyIconW(NIM_MODIFY, &g_nid);
 }
 
+std::string buildStateJson() {
+    nlohmann::json cfgJson = nlohmann::json::object();
+    {
+        std::lock_guard<std::mutex> lock(g_ioMutex);
+        std::ifstream ifs(g_configPath, std::ios::binary);
+        if (ifs.is_open()) {
+            try {
+                ifs >> cfgJson;
+            } catch (...) {
+                cfgJson = nlohmann::json::object();
+            }
+        }
+    }
+    nlohmann::json out = {
+        {"type", "state"},
+        {"paused", g_paused.load()},
+        {"autostart", isAutoStartEnabled()},
+        {"config", cfgJson}
+    };
+    return out.dump();
+}
+
+void broadcastState() {
+    if (g_telemetry.hasClients()) {
+        g_telemetry.broadcastText(buildStateJson());
+    }
+}
+
+void openUiWindow() {
+    HINSTANCE res = ShellExecuteA(
+        nullptr, "open", "msedge.exe",
+        "--app=http://127.0.0.1:8765",
+        nullptr, SW_SHOWNORMAL
+    );
+    if (reinterpret_cast<INT_PTR>(res) <= 32) {
+        ShellExecuteA(nullptr, "open", "http://127.0.0.1:8765", nullptr, nullptr, SW_SHOWNORMAL);
+    }
+}
+
 void addTrayIcon(HWND hwnd) {
+    HINSTANCE hInst = GetModuleHandleW(nullptr);
+    if (!g_hIconActive) {
+        g_hIconActive = static_cast<HICON>(LoadImageW(
+            hInst, MAKEINTRESOURCEW(IDI_TRAY_ACTIVE), IMAGE_ICON,
+            GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR));
+        if (!g_hIconActive) g_hIconActive = LoadIconA(nullptr, IDI_APPLICATION);
+    }
+    if (!g_hIconPaused) {
+        g_hIconPaused = static_cast<HICON>(LoadImageW(
+            hInst, MAKEINTRESOURCEW(IDI_TRAY_PAUSED), IMAGE_ICON,
+            GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR));
+        if (!g_hIconPaused) g_hIconPaused = g_hIconActive;
+    }
+
     g_nid.cbSize = sizeof(NOTIFYICONDATAW);
     g_nid.hWnd = hwnd;
     g_nid.uID = 1;
     g_nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     g_nid.uCallbackMessage = WM_TRAYICON;
-    g_nid.hIcon = LoadIconA(nullptr, IDI_APPLICATION);
-    wcsncpy_s(g_nid.szTip, L"CORNER \u2014 Activo", _TRUNCATE);
+    g_nid.hIcon = g_paused.load() ? g_hIconPaused : g_hIconActive;
+    wcsncpy_s(g_nid.szTip, g_paused.load() ? L"CORNER \u2014 Pausado" : L"CORNER \u2014 Activo", _TRUNCATE);
     Shell_NotifyIconW(NIM_ADD, &g_nid);
 }
 
@@ -107,7 +177,12 @@ void removeTrayIcon() {
 
 void reloadConfiguration() {
     AppConfig loaded;
-    if (AppConfig::loadFromFile(g_configPath, loaded)) {
+    bool ok = false;
+    {
+        std::lock_guard<std::mutex> lock(g_ioMutex);
+        ok = AppConfig::loadFromFile(g_configPath, loaded);
+    }
+    if (ok) {
         g_config = std::move(loaded);
         g_gestureEngine.setConfig(g_config.gesture);
     }
@@ -120,7 +195,9 @@ void showContextMenu(HWND hwnd) {
     HMENU menu = CreatePopupMenu();
     if (!menu) return;
 
-    AppendMenuW(menu, MF_STRING, ID_TRAY_PAUSE, g_paused ? L"Reanudar" : L"Pausar");
+    AppendMenuW(menu, MF_STRING, ID_TRAY_OPEN_UI, L"Abrir CORNER");
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, ID_TRAY_PAUSE, g_paused.load() ? L"Reanudar" : L"Pausar");
     AppendMenuW(menu, MF_STRING | (isAutoStartEnabled() ? MF_CHECKED : MF_UNCHECKED),
                 ID_TRAY_AUTOSTART, L"Iniciar con Windows");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
@@ -128,6 +205,7 @@ void showContextMenu(HWND hwnd) {
     AppendMenuW(menu, MF_STRING, ID_TRAY_RELOAD_CONFIG, L"Recargar configuracion");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, ID_TRAY_EXIT, L"Salir");
+    SetMenuDefaultItem(menu, ID_TRAY_OPEN_UI, FALSE);
 
     SetForegroundWindow(hwnd);
     TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_BOTTOMALIGN | TPM_LEFTALIGN,
@@ -156,7 +234,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                     g_telemetry.broadcastText(jsonBuf);
                 }
 
-                if (g_paused) {
+                if (g_paused.load()) {
                     return 0;
                 }
 
@@ -181,29 +259,54 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_TIMER:
             if (wParam == kTimerHotReloadId && g_watcher && g_watcher->hasChanged()) {
                 reloadConfiguration();
+                broadcastState();
             }
             return 0;
 
+        case WM_APP_RELOAD_AND_BROADCAST:
+            reloadConfiguration();
+            if (g_watcher) g_watcher->hasChanged();
+            broadcastState();
+            return 0;
+
+        case WM_APP_SET_PAUSE:
+            g_paused.store(wParam != 0);
+            updateTrayTooltip();
+            broadcastState();
+            return 0;
+
+        case WM_APP_BROADCAST_STATE:
+            broadcastState();
+            return 0;
+
         case WM_TRAYICON:
-            if (lParam == WM_RBUTTONUP || lParam == WM_LBUTTONUP || lParam == WM_CONTEXTMENU) {
+            if (lParam == WM_LBUTTONDBLCLK) {
+                openUiWindow();
+            } else if (lParam == WM_RBUTTONUP || lParam == WM_LBUTTONUP || lParam == WM_CONTEXTMENU) {
                 showContextMenu(hwnd);
             }
             return 0;
 
         case WM_COMMAND:
             switch (LOWORD(wParam)) {
+                case ID_TRAY_OPEN_UI:
+                    openUiWindow();
+                    break;
                 case ID_TRAY_PAUSE:
-                    g_paused = !g_paused;
+                    g_paused.store(!g_paused.load());
                     updateTrayTooltip();
+                    broadcastState();
                     break;
                 case ID_TRAY_AUTOSTART:
                     setAutoStartEnabled(!isAutoStartEnabled());
+                    broadcastState();
                     break;
                 case ID_TRAY_OPEN_CONFIG:
                     ShellExecuteA(nullptr, "open", g_configPath.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
                     break;
                 case ID_TRAY_RELOAD_CONFIG:
                     reloadConfiguration();
+                    broadcastState();
                     break;
                 case ID_TRAY_EXIT:
                     DestroyWindow(hwnd);
@@ -214,6 +317,10 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_DESTROY:
             KillTimer(hwnd, kTimerHotReloadId);
             removeTrayIcon();
+            if (g_hIconPaused && g_hIconPaused != g_hIconActive) DestroyIcon(g_hIconPaused);
+            if (g_hIconActive) DestroyIcon(g_hIconActive);
+            g_hIconActive = nullptr;
+            g_hIconPaused = nullptr;
             g_telemetry.stop();
             g_actions.shutdown();
             PostQuitMessage(0);
@@ -251,6 +358,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = WindowProc;
     wc.hInstance = hInstance;
+    wc.hIcon = LoadIconW(hInstance, MAKEINTRESOURCEW(IDI_APP_ICON));
     wc.lpszClassName = className;
 
     if (!RegisterClassExW(&wc)) {
@@ -278,7 +386,80 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
         return 1;
     }
 
+    g_hwnd = hwnd;
     addTrayIcon(hwnd);
+
+    g_telemetry.setHttpHandler([](const std::string& method,
+                                  const std::string& path,
+                                  const std::string& body) -> HttpResponse {
+        if (method == "GET" && (path == "/" || path == "/index.html")) {
+            return {
+                200, "OK", "text/html; charset=utf-8",
+                std::string(reinterpret_cast<const char*>(kUiHtmlBytes), kUiHtmlSize)
+            };
+        }
+        if (method == "GET" && path == "/api/state") {
+            return {200, "OK", "application/json; charset=utf-8", buildStateJson()};
+        }
+        if (method == "POST" && path == "/api/config") {
+            try {
+                nlohmann::json parsed = nlohmann::json::parse(body);
+                if (!parsed.is_object()) {
+                    return {400, "Bad Request", "application/json; charset=utf-8", "{\"error\":\"invalid_object\"}"};
+                }
+                {
+                    std::lock_guard<std::mutex> lock(g_ioMutex);
+                    std::ofstream ofs(g_configPath, std::ios::binary | std::ios::trunc);
+                    if (!ofs.is_open()) {
+                        return {500, "Internal Server Error", "application/json; charset=utf-8", "{\"error\":\"write_failed\"}"};
+                    }
+                    ofs << parsed.dump(2) << "\n";
+                }
+                if (g_hwnd) {
+                    PostMessageW(g_hwnd, WM_APP_RELOAD_AND_BROADCAST, 0, 0);
+                }
+                return {200, "OK", "application/json; charset=utf-8", "{\"ok\":true}"};
+            } catch (...) {
+                return {400, "Bad Request", "application/json; charset=utf-8", "{\"error\":\"invalid_json\"}"};
+            }
+        }
+        if (method == "POST" && path == "/api/pause") {
+            bool nextPaused = !g_paused.load();
+            if (!body.empty()) {
+                try {
+                    auto j = nlohmann::json::parse(body);
+                    if (j.contains("paused") && j["paused"].is_boolean()) {
+                        nextPaused = j["paused"].get<bool>();
+                    }
+                } catch (...) {}
+            }
+            if (g_hwnd) {
+                PostMessageW(g_hwnd, WM_APP_SET_PAUSE, nextPaused ? 1 : 0, 0);
+            }
+            return {200, "OK", "application/json; charset=utf-8",
+                    std::string("{\"ok\":true,\"paused\":") + (nextPaused ? "true}" : "false}")};
+        }
+        if (method == "POST" && path == "/api/autostart") {
+            bool nextEnabled = !isAutoStartEnabled();
+            if (!body.empty()) {
+                try {
+                    auto j = nlohmann::json::parse(body);
+                    if (j.contains("enabled") && j["enabled"].is_boolean()) {
+                        nextEnabled = j["enabled"].get<bool>();
+                    }
+                } catch (...) {}
+            }
+            bool ok = setAutoStartEnabled(nextEnabled);
+            if (g_hwnd) {
+                PostMessageW(g_hwnd, WM_APP_BROADCAST_STATE, 0, 0);
+            }
+            return {ok ? 200 : 500, ok ? "OK" : "Internal Server Error",
+                    "application/json; charset=utf-8",
+                    std::string("{\"ok\":") + (ok ? "true" : "false") + ",\"autostart\":" + (isAutoStartEnabled() ? "true}" : "false}")};
+        }
+        return {404, "Not Found", "application/json; charset=utf-8", "{\"error\":\"not_found\"}"};
+    });
+
     g_telemetry.start(8765);
     SetTimer(hwnd, kTimerHotReloadId, 1000, nullptr);
 

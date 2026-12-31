@@ -3,14 +3,30 @@
 #include <ws2tcpip.h>
 #include <wincrypt.h>
 #include <algorithm>
+#include <cctype>
+#include <cstdlib>
 #include <cstring>
+#include <sstream>
 
 namespace {
 constexpr const char* kWsMagicGuid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+constexpr size_t kMaxHttpBodyBytes = 512 * 1024;
+
+std::string toLowerCopy(std::string s) {
+    for (char& ch : s) {
+        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    }
+    return s;
+}
 } // namespace
 
 TelemetryServer::~TelemetryServer() {
     stop();
+}
+
+void TelemetryServer::setHttpHandler(HttpHandler handler) {
+    std::lock_guard<std::mutex> lock(handlerMutex_);
+    httpHandler_ = std::move(handler);
 }
 
 bool TelemetryServer::start(uint16_t port) {
@@ -102,39 +118,117 @@ void TelemetryServer::acceptLoop() {
         int nodelay = 1;
         setsockopt(client, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&nodelay), sizeof(nodelay));
 
-        if (!performHandshake(client)) {
-            closesocket(client);
-            continue;
-        }
-
-        std::lock_guard<std::mutex> lock(clientsMutex_);
-        clients_.push_back(client);
-        clientCount_.store(static_cast<int>(clients_.size()));
+        handleConnection(client);
     }
 }
 
-bool TelemetryServer::performHandshake(SOCKET client) {
+void TelemetryServer::handleConnection(SOCKET client) {
     DWORD timeoutMs = 1500;
     setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeoutMs), sizeof(timeoutMs));
 
-    char buf[2048]{};
-    int received = recv(client, buf, sizeof(buf) - 1, 0);
-    if (received <= 0) {
-        return false;
+    std::string raw;
+    char buf[4096];
+    size_t headerEnd = std::string::npos;
+
+    while (raw.size() < 65536) {
+        int received = recv(client, buf, sizeof(buf), 0);
+        if (received <= 0) {
+            closesocket(client);
+            return;
+        }
+        raw.append(buf, static_cast<size_t>(received));
+        headerEnd = raw.find("\r\n\r\n");
+        if (headerEnd != std::string::npos) {
+            break;
+        }
     }
 
-    std::string req(buf, received);
-    const std::string keyHeader = "Sec-WebSocket-Key:";
-    size_t pos = req.find(keyHeader);
-    if (pos == std::string::npos) {
-        // Búsqueda insensible a mayúsculas básica para sec-websocket-key:
-        std::string lower = req;
-        for (char& ch : lower) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-        pos = lower.find("sec-websocket-key:");
-        if (pos == std::string::npos) return false;
+    if (headerEnd == std::string::npos) {
+        closesocket(client);
+        return;
     }
 
-    pos += keyHeader.size();
+    std::string headers = raw.substr(0, headerEnd);
+    std::string lowerHeaders = toLowerCopy(headers);
+
+    // ¿Es upgrade a WebSocket?
+    if (lowerHeaders.find("upgrade: websocket") != std::string::npos) {
+        if (!performHandshake(client, headers)) {
+            closesocket(client);
+            return;
+        }
+        std::lock_guard<std::mutex> lock(clientsMutex_);
+        clients_.push_back(client);
+        clientCount_.store(static_cast<int>(clients_.size()));
+        return;
+    }
+
+    // Petición HTTP estándar (UI embebida y API REST local)
+    size_t bodyStart = headerEnd + 4;
+    size_t contentLength = 0;
+    size_t clPos = lowerHeaders.find("content-length:");
+    if (clPos != std::string::npos) {
+        clPos += 15;
+        while (clPos < lowerHeaders.size() && (lowerHeaders[clPos] == ' ' || lowerHeaders[clPos] == '\t')) {
+            ++clPos;
+        }
+        contentLength = static_cast<size_t>(std::strtoul(lowerHeaders.c_str() + clPos, nullptr, 10));
+        if (contentLength > kMaxHttpBodyBytes) {
+            sendHttpResponse(client, {413, "Payload Too Large", "text/plain; charset=utf-8", "Payload too large"});
+            closesocket(client);
+            return;
+        }
+    }
+
+    while (raw.size() - bodyStart < contentLength) {
+        int received = recv(client, buf, sizeof(buf), 0);
+        if (received <= 0) {
+            break;
+        }
+        raw.append(buf, static_cast<size_t>(received));
+    }
+
+    std::string body = (raw.size() >= bodyStart + contentLength)
+        ? raw.substr(bodyStart, contentLength)
+        : raw.substr(bodyStart);
+
+    std::istringstream firstLine(headers);
+    std::string method;
+    std::string target;
+    firstLine >> method >> target;
+
+    size_t qPos = target.find('?');
+    if (qPos != std::string::npos) {
+        target.resize(qPos);
+    }
+
+    if (method == "OPTIONS") {
+        sendHttpResponse(client, {204, "No Content", "text/plain", ""});
+        closesocket(client);
+        return;
+    }
+
+    HttpHandler handlerCopy;
+    {
+        std::lock_guard<std::mutex> lock(handlerMutex_);
+        handlerCopy = httpHandler_;
+    }
+
+    HttpResponse resp{404, "Not Found", "application/json; charset=utf-8", "{\"error\":\"not_found\"}"};
+    if (handlerCopy) {
+        resp = handlerCopy(method, target, body);
+    }
+
+    sendHttpResponse(client, resp);
+    closesocket(client);
+}
+
+bool TelemetryServer::performHandshake(SOCKET client, const std::string& req) {
+    std::string lower = toLowerCopy(req);
+    size_t pos = lower.find("sec-websocket-key:");
+    if (pos == std::string::npos) return false;
+
+    pos += 18;
     while (pos < req.size() && (req[pos] == ' ' || req[pos] == '\t')) ++pos;
     size_t end = req.find_first_of("\r\n", pos);
     if (end == std::string::npos) return false;
@@ -151,6 +245,29 @@ bool TelemetryServer::performHandshake(SOCKET client) {
 
     int sent = send(client, resp.data(), static_cast<int>(resp.size()), 0);
     return sent == static_cast<int>(resp.size());
+}
+
+void TelemetryServer::sendHttpResponse(SOCKET client, const HttpResponse& resp) {
+    std::ostringstream hdr;
+    hdr << "HTTP/1.1 " << resp.statusCode << " " << resp.statusText << "\r\n"
+        << "Content-Type: " << resp.contentType << "\r\n"
+        << "Content-Length: " << resp.body.size() << "\r\n"
+        << "Cache-Control: no-store\r\n"
+        << "Access-Control-Allow-Origin: *\r\n"
+        << "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+        << "Access-Control-Allow-Headers: Content-Type\r\n"
+        << "Connection: close\r\n\r\n";
+
+    std::string headerStr = hdr.str();
+    send(client, headerStr.data(), static_cast<int>(headerStr.size()), 0);
+
+    size_t offset = 0;
+    while (offset < resp.body.size()) {
+        int sent = send(client, resp.body.data() + offset,
+                        static_cast<int>(resp.body.size() - offset), 0);
+        if (sent <= 0) break;
+        offset += static_cast<size_t>(sent);
+    }
 }
 
 std::string TelemetryServer::computeWebSocketAccept(const std::string& clientKey) {
@@ -175,7 +292,6 @@ std::string TelemetryServer::computeWebSocketAccept(const std::string& clientKey
                     result.resize(b64Len);
                     if (CryptBinaryToStringA(hash, hashLen, CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF,
                                              result.data(), &b64Len)) {
-                        // Quitar null-terminator si quedó incluido
                         if (!result.empty() && result.back() == '\0') {
                             result.pop_back();
                         }

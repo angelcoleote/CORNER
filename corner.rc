@@ -1,0 +1,5 @@
+#include "resource.hpp"
+
+IDI_APP_ICON    ICON "assets/corner.ico"
+IDI_TRAY_ACTIVE ICON "assets/tray-active.ico"
+IDI_TRAY_PAUSED ICON "assets/tray-paused.ico"

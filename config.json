@@ -1,53 +1,57 @@
 {
-  "thresholds": {
-    "edgeThreshold": 0.12,
-    "cornerThreshold": 0.16,
-    "maxTapDrift": 0.04,
-    "doubleTapMaxMs": 350,
-    "bottomSwipeCooldownMs": 400,
-    "bottomSwipeMinDelta": 0.06,
-    "continuousSwipeStep": 0.02
-  },
-  "volume": {
-    "mode": "osd",
-    "stepPercent": 2.0
-  },
   "brightness": {
     "stepPercent": 5
   },
+  "thresholds": {
+    "bottomSwipeCooldownMs": 400,
+    "bottomSwipeMinDelta": 0.06,
+    "continuousSwipeStep": 0.02,
+    "cornerThreshold": 0.15,
+    "doubleTapMaxMs": 350,
+    "edgeThreshold": 0.12,
+    "maxTapDrift": 0.04
+  },
+  "volume": {
+    "mode": "osd",
+    "stepPercent": 2
+  },
   "zones": {
-    "edgeRight": {
+    "cornerBottomLeft": {
+      "action": "hotkey",
       "enabled": true,
-      "action": "volume"
-    },
-    "edgeLeft": {
-      "enabled": true,
-      "action": "brightness"
-    },
-    "edgeTop": {
-      "enabled": true,
-      "action": "horizontal_scroll"
-    },
-    "edgeBottom": {
-      "enabled": true,
-      "action": "media_track"
-    },
-    "cornerTopLeft": {
-      "enabled": true,
-      "action": "mic_mute"
-    },
-    "cornerTopRight": {
-      "enabled": true,
-      "action": "volume_mute"
+      "keys": [
+        "WIN",
+        "SHIFT",
+        "S"
+      ]
     },
     "cornerBottomRight": {
-      "enabled": true,
-      "action": "media_play_pause"
+      "action": "media_play_pause",
+      "enabled": true
     },
-    "cornerBottomLeft": {
-      "enabled": true,
-      "action": "hotkey",
-      "keys": ["WIN", "SHIFT", "S"]
+    "cornerTopLeft": {
+      "action": "mic_mute",
+      "enabled": true
+    },
+    "cornerTopRight": {
+      "action": "volume_mute",
+      "enabled": true
+    },
+    "edgeBottom": {
+      "action": "media_track",
+      "enabled": true
+    },
+    "edgeLeft": {
+      "action": "brightness",
+      "enabled": true
+    },
+    "edgeRight": {
+      "action": "volume",
+      "enabled": true
+    },
+    "edgeTop": {
+      "action": "horizontal_scroll",
+      "enabled": true
     }
   }
 }
