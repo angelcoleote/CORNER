@@ -9,8 +9,11 @@
 
 #include <windows.h>
 #include <shellapi.h>
+#include <shlobj.h>
+#include <shobjidl.h>
 #include <atomic>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <memory>
 #include <mutex>
@@ -23,6 +26,7 @@ constexpr UINT WM_TRAYICON = WM_APP + 1;
 constexpr UINT WM_APP_RELOAD_AND_BROADCAST = WM_APP + 2;
 constexpr UINT WM_APP_SET_PAUSE = WM_APP + 3;
 constexpr UINT WM_APP_BROADCAST_STATE = WM_APP + 4;
+constexpr UINT WM_APP_OPEN_UI = WM_APP + 5;
 constexpr UINT_PTR kTimerHotReloadId = 1;
 
 constexpr UINT ID_TRAY_OPEN_UI = 1000;
@@ -82,7 +86,7 @@ bool setAutoStartEnabled(bool enable) {
     }
     LONG res = ERROR_SUCCESS;
     if (enable) {
-        std::string cmd = "\"" + getExecutablePath() + "\"";
+        std::string cmd = "\"" + getExecutablePath() + "\" --minimized";
         res = RegSetValueExA(
             hKey, kRunValueName, 0, REG_SZ,
             reinterpret_cast<const BYTE*>(cmd.c_str()),
@@ -143,6 +147,42 @@ void openUiWindow() {
     );
     if (reinterpret_cast<INT_PTR>(res) <= 32) {
         ShellExecuteA(nullptr, "open", "http://127.0.0.1:8765", nullptr, nullptr, SW_SHOWNORMAL);
+    }
+}
+
+void ensureStartMenuShortcut() {
+    wchar_t programsDir[MAX_PATH]{};
+    if (FAILED(SHGetFolderPathW(nullptr, CSIDL_PROGRAMS, nullptr, SHGFP_TYPE_CURRENT, programsDir))) {
+        return;
+    }
+
+    wchar_t exePath[MAX_PATH]{};
+    DWORD len = GetModuleFileNameW(nullptr, exePath, MAX_PATH);
+    if (len == 0 || len >= MAX_PATH) return;
+
+    std::wstring exeDir(exePath);
+    size_t slash = exeDir.find_last_of(L"\\/");
+    if (slash != std::wstring::npos) {
+        exeDir.resize(slash);
+    }
+
+    std::wstring lnkPath = std::wstring(programsDir) + L"\\CORNER.lnk";
+
+    IShellLinkW* psl = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
+                                  IID_IShellLinkW, reinterpret_cast<void**>(&psl));
+    if (SUCCEEDED(hr) && psl) {
+        psl->SetPath(exePath);
+        psl->SetWorkingDirectory(exeDir.c_str());
+        psl->SetDescription(L"CORNER - Control de Bordes y Esquinas para Touchpad");
+        psl->SetIconLocation(exePath, 0);
+
+        IPersistFile* ppf = nullptr;
+        if (SUCCEEDED(psl->QueryInterface(IID_IPersistFile, reinterpret_cast<void**>(&ppf))) && ppf) {
+            ppf->Save(lnkPath.c_str(), TRUE);
+            ppf->Release();
+        }
+        psl->Release();
     }
 }
 
@@ -279,6 +319,10 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             broadcastState();
             return 0;
 
+        case WM_APP_OPEN_UI:
+            openUiWindow();
+            return 0;
+
         case WM_TRAYICON:
             if (lParam == WM_LBUTTONDBLCLK) {
                 openUiWindow();
@@ -332,9 +376,17 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 }
 } // namespace
 
-int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
+int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR lpCmdLine, int) {
+    bool startMinimized = (lpCmdLine && std::strstr(lpCmdLine, "--minimized") != nullptr);
+
     HANDLE mutex = CreateMutexA(nullptr, TRUE, "CornerEdgeControlMutex");
     if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
+        if (!startMinimized) {
+            HWND existing = FindWindowW(L"CornerHiddenWindow", L"CORNER");
+            if (existing) {
+                PostMessageW(existing, WM_APP_OPEN_UI, 0, 0);
+            }
+        }
         CloseHandle(mutex);
         return 0;
     }
@@ -461,6 +513,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
     });
 
     g_telemetry.start(8765);
+    ensureStartMenuShortcut();
+    if (!startMinimized) {
+        openUiWindow();
+    }
     SetTimer(hwnd, kTimerHotReloadId, 1000, nullptr);
 
     MSG msg;
